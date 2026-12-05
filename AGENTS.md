@@ -11,6 +11,7 @@ It is a **hosted web app** on one server (Hostinger VPS, Docker Compose, Caddy w
 - `llm-shim/`: dev only, runs on the host. OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`) around the Claude Code CLI. No prompts or business logic here.
 
 ## Docs
+- `docs/implementation-plan.md`: the build order in 5 steps (chassis, llm-shim, sandbox, backend, frontend), each substep with its Spec sections, goal and "done when", plus the review gates. Rules: the docs are the spec; no LLM calls and no test runs during implementation (testing is done together with the user afterwards). Read it before starting any implementation work.
 - `docs/architecture.md`: system architecture (decided for v1): decisions, containers and network, the dev shim, the sandbox, backend layers, LLM provider, model catalog and model selection, API keys, LLM status, public API, frontend rules, folder structure, how to deploy and develop. Read it before any code work.
 - `docs/backend.md`: backend design (DRAFT): database tables and views, SQLite setup, accounts/invites/keys, classes and how they connect (LLM layer, jobs, pipelines, services), startup, testing. Read it before any backend code.
 - `docs/llm-shim.md`: llm-shim design (DRAFT): API subset, CLI flags and prompt mapping, error mapping to OpenAI statuses, protection of the subscription, pinned CLI JSON fields, tests. Read it before working on `llm-shim/` or the backend's provider in dev.
@@ -29,4 +30,4 @@ It is a **hosted web app** on one server (Hostinger VPS, Docker Compose, Caddy w
 - Generation settings per step (temperature or reasoning effort, output limits): the "Prompts" section of each pipeline doc.
 
 ## Status
-Architecture decided (hosted, bring-your-own-key, invite-only); no code yet. First build step: `llm-shim` with its CLI contract test, then `OpenAICompatProvider` in the backend against the shim, plus the strict-schema contract test against OpenAI (`docs/architecture.md` §12).
+Architecture decided (hosted, bring-your-own-key, invite-only); no code yet. First build step: `docs/implementation-plan.md` step 1 (chassis).

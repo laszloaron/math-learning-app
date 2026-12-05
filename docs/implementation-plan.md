@@ -1,0 +1,307 @@
+# Implementation plan
+
+> **Status:** planned 2026-12-05, not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
+
+## Order and why
+
+| # | Step | Why at this place |
+|---|---|---|
+| 1 | Chassis | Every later step needs the folders, the build files and the tooling. Fixing the container layout (networks, volumes, hardening) first means it is part of the code from day one, not bolted on. |
+| 2 | llm-shim | The smallest service, and the dev LLM of the backend. Its code is written early so the joint testing can start with it (architecture.md §12). |
+| 3 | sandbox | The backend's test and video pipelines call it, and its `lesson` library is the biggest technical risk. It doesn't depend on the backend. |
+| 4 | backend | Uses the shim's API (dev) and the sandbox's API. Produces the OpenAPI contract the frontend is generated from. |
+| 5 | frontend | Its API types are generated from the backend's OpenAPI schema, so it comes last. |
+
+Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM access → topics/explanation → tests → Q&A → video (video last: it needs everything else).
+
+### Where the detailed plans are
+
+| Part | Detailed plan (what and how to build) | Its own build order | Cross-cutting docs |
+|---|---|---|---|
+| Whole system | [architecture.md](architecture.md) | §9 (running) | [user_stories.md](user_stories.md) |
+| llm-shim | [llm-shim.md](llm-shim.md) | §9 | architecture.md §3 |
+| sandbox | [sandbox.md](sandbox.md) | §11 | [video-pipeline.md](video-pipeline.md) (helper contract), [test-pipeline.md](test-pipeline.md) §8.2 |
+| backend | [backend.md](backend.md) | this plan, step 4 | architecture.md §5–§6, [explanation-pipeline.md](explanation-pipeline.md), [test-pipeline.md](test-pipeline.md), [video-pipeline.md](video-pipeline.md) |
+| frontend | [frontend.md](frontend.md) | §13 | architecture.md §6–§7 |
+
+## Rules for every step
+
+- **The docs are the specification; this plan is only the order and the checks.** Every step names its detailed plan, and every substep has a **Spec** line with the doc sections to read first. Implement what those sections say. If a section is unclear or wrong, stop and fix the doc first (with the user); don't improvise in code.
+- **Before a substep:** read its Spec sections and the service's `AGENTS.md`. Read [architecture.md](architecture.md) before any code work.
+- **No LLM is called during implementation.** The Claude CLI must never be run (the developer will be logged out), and no OpenAI request is made.
+- **Nothing is tested or started during implementation.** Tests are *written* as the docs require (they are part of the deliverable), but not run; no `docker build` / `compose up`, no server start. All of that happens in the **joint local testing** after step 5, together with the user.
+- **Allowed commands:** installing and locking dependencies (`uv lock`, `uv sync`, `uv export`, `npm install`), exporting the backend's OpenAPI schema (import the app, write `openapi.json`; no server, no database, no LLM), and static checks (`ruff`, `pyright`, `eslint`, `tsc --noEmit`, `prettier`).
+- **Done when** of a substep = the code and its tests for the Spec sections are written, and the static checks are clean.
+- **A deviation from a doc is fixed in the doc in the same substep.** The docs stay the source of truth.
+- **Each step ends with a review gate:** a read-through of the step's code against its Spec sections (nothing is run), the service's `AGENTS.md` still correct and short, and the step's "test together" items added to the joint test list. The user signs off before the next step starts.
+- Commits only when the user asks.
+
+---
+
+## Step 1 – Chassis
+
+**Goal:** the four service folders exist with their `AGENTS.md`, Dockerfiles, compose and config files as architecture.md describes; every service has a minimal entry point (a stub health endpoint, the shim's startup checks), so the joint testing can start the stack. **No business logic.**
+
+**Detailed plan:** [architecture.md](architecture.md) §2 (containers, networks, volumes), §8 (folder structure), §9 (running), §10 (libraries); plus the layout and container sections of each service doc below.
+
+### 1.1 Root files
+- **Spec:** [architecture.md](architecture.md) §2, §8, §9; [sandbox.md](sandbox.md) §8 (compose settings of the sandbox); [llm-shim.md](llm-shim.md) §6 (reaching the shim from the container).
+- **Goal:** the compose setup of architecture.md §2 and §9 exists.
+- **Tasks:** `README.md` (how to run dev/prod, links to docs), `.gitignore`, `.env.example` (`APP_ENV`, `APP_ENCRYPTION_KEY`, `SITE_ADDRESS`, limits, `SHIM_API_KEY`), `compose.yaml` (services `web`, `backend`, `sandbox`; networks `app` and `sandbox_net` with `internal: true`; volumes `data`, `media`, `caddy_data`; only `web` publishes 80/443; sandbox hardening from sandbox.md §8: `read_only`, `tmpfs /tmp`, `cap_drop`, `no-new-privileges`, limits, `init`, no env; healthchecks), `compose.dev.yaml` (`APP_ENV=development`, `ENABLE_DEV_SHIM=true`, bind mounts, `uvicorn --reload`, `WATCHFILES_FORCE_POLLING=true`, `127.0.0.1:8080` web and `127.0.0.1:8000` backend, `extra_hosts: host.docker.internal:host-gateway`).
+- **Done when:** the files exist and match architecture.md §2 tables (ports, networks, volumes) line by line.
+
+### 1.2 backend chassis
+- **Spec:** [backend.md](backend.md) §5 (package layout), §7 (startup rules); [architecture.md](architecture.md) §5 (model catalog fields), §10.
+- **Goal:** the backend package with the folder layout of backend.md §5.
+- **Tasks:** `pyproject.toml` + `uv.lock` (libraries of architecture.md §10; dev: `pytest`, `pytest-asyncio`, `respx`, `ruff`, `pyright`), `Dockerfile` (Python 3.12 slim, uv), empty packages of backend.md §5, `main.py` with a `GET /api/health` stub, `config.py` (`Settings` with `APP_ENV` default `production` and the refuse-to-start rules of backend.md §7), `config/models.toml` with the catalog fields of architecture.md §5 (the `claude-shim` entries from llm-shim.md §7; OpenAI entries with `TODO` prices), Alembic init with `render_as_batch=True`, a health test and a refuse-to-start test.
+- **Done when:** files written; `ruff` and `pyright` clean.
+
+### 1.3 sandbox chassis
+- **Spec:** [sandbox.md](sandbox.md) §8 (Dockerfile, compose), §9 (package layout), §7.1 (`lesson` layout).
+- **Goal:** the sandbox package and the image definition of sandbox.md §8.
+- **Tasks:** `pyproject.toml` + `requirements.lock` (hashes, `uv export`), `Dockerfile` exactly as sandbox.md §8 (incl. the `.pth` file for `lesson` and `manim checkhealth`), `src/sandbox/main.py` with a `GET /health` stub, `lesson/__init__.py` placeholder, test folder.
+- **Done when:** files written; static checks clean.
+
+### 1.4 llm-shim chassis
+- **Spec:** [llm-shim.md](llm-shim.md) §7 (layout, settings, startup checks).
+- **Goal:** the shim package of llm-shim.md §7 with its settings and startup checks.
+- **Tasks:** `pyproject.toml` + `uv.lock` with a `shim` script, `src/shim/` modules as stubs, `settings.py` (all settings of llm-shim.md §7), `README.md`, tests folder.
+- **Done when:** files written; static checks clean.
+
+### 1.5 frontend chassis
+- **Spec:** [frontend.md](frontend.md) §4 (folders, import rules), §9 (styling stack, tokens), §11 (tooling, scripts); [architecture.md](architecture.md) §7.
+- **Goal:** the Vite app skeleton of frontend.md §4 and §11, and its Caddy image.
+- **Tasks:** Vite + React + TS (`npm install`, `package-lock.json`), Tailwind v4 with the token names of frontend.md §9 (placeholder values), eslint (incl. the `no-restricted-paths` import rules of frontend.md §4) + prettier, Vitest + Testing Library + MSW setup, `@/` alias, empty folder tree, scripts `dev` / `build` / `test` / `lint` / `gen:api`, Vite proxy for `/api` and `/media`. `Dockerfile` (Node build → Caddy) and `Caddyfile` (`{$SITE_ADDRESS}`, `reverse_proxy /api/* /media/*` to the backend with `flush_interval -1` for SSE, SPA fallback to `index.html`, security headers).
+- **Done when:** files written; `eslint`, `tsc --noEmit`, `prettier` clean.
+
+### 1.6 AGENTS.md files
+- **Spec:** the decision tables of each service doc ([backend.md](backend.md) §1, [sandbox.md](sandbox.md) §2, [llm-shim.md](llm-shim.md) §2, [frontend.md](frontend.md) §1) and [architecture.md](architecture.md) §5 (backend layers, data rules), §7 (frontend rules).
+- **Goal:** an agent working in one service finds what it needs without loading all docs.
+- **Tasks:** one `AGENTS.md` per service, **at most ~50 lines each**: purpose (2–3 lines); which doc sections to read for which task (links, not copies); commands; the hard rules of that service (e.g. backend: layer direction, `user_id` on every learner read, no transaction across an LLM call; sandbox: the container is the security boundary, no state; shim: no business logic, never deployed; frontend: server data only via Query hooks, generated API types, one `MathMarkdown`); "Detailed plan: [service doc], build order §N; overall order: docs/implementation-plan.md step N"; current status. Root `AGENTS.md`: link the four files and this plan.
+- **Done when:** each file is ≤ ~50 lines and every rule in it links to the doc section it comes from.
+
+### 1.7 Review gate – Step 1
+- Read-through against architecture.md §2, §8, §9 and sandbox.md §8: every container, network, port, volume and hardening setting is in the files.
+- Static checks clean in all four folders; AGENTS.md sizes checked.
+- **Added to the joint test list:** the stack builds and starts from `README.md`; sandbox has no internet and can't reach `web`; the backend reaches the host at `host.docker.internal:8001` (architecture.md §12); `python -I -c "import lesson"` works in the sandbox.
+
+---
+
+## Step 2 – llm-shim
+
+**Goal:** the shim's code is complete: the `openai` SDK can call it exactly like OpenAI (plain and structured output, OpenAI-shaped errors), and the subscription is protected.
+
+**Detailed plan:** [llm-shim.md](llm-shim.md), whole doc; its build order is §9, which the substeps below follow. Context: [architecture.md](architecture.md) §3, D6.
+
+### 2.1 CLI runner and output parsing
+- **Spec:** [llm-shim.md](llm-shim.md) §2 (S1–S4, S7, S9), §4, §8 (pinned fields, contract test).
+- **Goal:** one CLI call is started safely and its JSON output is parsed into a typed `CliResult`.
+- **Tasks:** `cli.py` (flags of llm-shim.md §4, temp cwd, stdin, env without `ANTHROPIC_API_KEY`, process group, timeout, tree kill, native-executable check), `cli_output.py`, `fake_claude.py`, `test_cli.py`, `test_contract.py` (`-m contract`; **written, not run**: it calls the real CLI).
+- **Done when:** written; static checks clean.
+
+### 2.2 API happy path
+- **Spec:** [llm-shim.md](llm-shim.md) §3 (request fields, prompt mapping, response mapping), S5, S6.
+- **Goal:** `POST /v1/chat/completions` (plain + `json_schema`), `GET /v1/models`, `GET /health` as in llm-shim.md §3.
+- **Tasks:** `schemas.py`, `transcript.py` (single message and history transcript with escaping), endpoints, concurrency semaphore with queue timeout; `test_transcript.py`, `test_api.py`.
+- **Done when:** written; static checks clean.
+
+### 2.3 Error mapping
+- **Spec:** [llm-shim.md](llm-shim.md) §5, S8; [architecture.md](architecture.md) §5 (LLM status table).
+- **Goal:** every row of llm-shim.md §5 maps to the documented status and body.
+- **Tasks:** `errors.py`; one `fake_claude` test per row in `test_errors.py`.
+- **Done when:** written; static checks clean.
+
+### 2.4 Protection and startup checks
+- **Spec:** [llm-shim.md](llm-shim.md) §6, §7 (startup checks).
+- **Goal:** only the backend can spend the subscription.
+- **Tasks:** middleware (bearer key, `Origin`, `Host`), startup checks; their tests.
+- **Done when:** written; static checks clean.
+
+### 2.5 SDK compatibility test
+- **Spec:** [llm-shim.md](llm-shim.md) §8 (SDK compatibility row).
+- **Goal:** a test that drives the shim with the real `openai.AsyncOpenAI` (in-process ASGI + fake CLI) for both output modes and every error class.
+- **Done when:** written; static checks clean.
+
+### 2.6 Review gate – Step 2
+- Read-through: every row of llm-shim.md §3, §5, §6 and §8 has code and a test.
+- **Added to the joint test list:** the shim test suite; the contract test against the real CLI (with the user logged in); one structured call from inside the backend container through `host.docker.internal:8001`.
+
+---
+
+## Step 3 – sandbox
+
+**Goal:** the sandbox's code is complete: numerical solutions, formula checks, scene renders with per-step checks and burned-in subtitles, and video assembly, all isolated and returning structured results.
+
+**Detailed plan:** [sandbox.md](sandbox.md), whole doc; its build order is §11, which the substeps below follow. The `lesson` contract and the error vocabulary come from [video-pipeline.md](video-pipeline.md) ("Helper library contract", V4); `solution_code` from [test-pipeline.md](test-pipeline.md) §8.2. Manim help: `.claude/skills/manim/` (Manim CE 0.22).
+
+### 3.1 Process runner and isolation (the boundary first)
+- **Spec:** [sandbox.md](sandbox.md) §2 (X1, X2, X8), §8 (container, residual risks), §9 (`procs` and isolation test rows); [architecture.md](architecture.md) §4.
+- **Goal:** child processes with limits, timeouts, disconnect handling and output caps; the isolation tests.
+- **Tasks:** `procs.py`, queues per kind (X8), `/health` with queue lengths; `procs` tests and the in-container isolation tests.
+- **Done when:** written; static checks clean.
+
+### 3.2 `/python/run`
+- **Spec:** [sandbox.md](sandbox.md) §3 (`/python/run`), §4; [test-pipeline.md](test-pipeline.md) §8.2.
+- **Goal:** `solution_code` returns a scalar or a typed error.
+- **Tasks:** `static_checks.py` (Python part), `python_runner.py` + child runner; a test per `error.kind`, coercion cases, "printed fake result is ignored".
+- **Done when:** written; static checks clean.
+
+### 3.3 `lesson` core
+- **Spec:** [sandbox.md](sandbox.md) §7.1–§7.3; [video-pipeline.md](video-pipeline.md) "Helper library contract" and V2 (zones, colors, object kinds).
+- **Goal:** the helper contract: `LessonScene` with `reg/get/unreg/replace/step`, the state/timing/layout checks, zones and `place`, subtitles and subcaptions.
+- **Tasks:** `theme.py`, `layout.py`, `storyboard.py`, `scene.py`, `checks.py`, `subtitles.py`; unit tests of the checks without rendering; 2 hand-written golden scenes.
+- **Done when:** written; static checks clean.
+
+### 3.4 Render and LaTeX endpoints
+- **Spec:** [sandbox.md](sandbox.md) §2 (X3–X7), §3 (`/manim/*`), §5, §6; [video-pipeline.md](video-pipeline.md) V4 (error report examples).
+- **Goal:** `/manim/render-scene` and `/manim/render-latex` with error reports in the V4 vocabulary.
+- **Tasks:** `static_checks.py` (scene part), `manim_runner.py` (CLI call, `report.json`, traceback trimming), `latex.py` (TeX restrictions), `media.py` (artifact verification). Step-end frames for V5 are **not** built (V5 is not in v1); `step_end_times` are returned. Failure fixtures per error kind.
+- **Done when:** written; static checks clean.
+
+### 3.5 Components and `/lesson/api`
+- **Spec:** [sandbox.md](sandbox.md) §7.4, §7.5, §3 (`/lesson/api`); [video-pipeline.md](video-pipeline.md) "Prompts → Storage" (`lesson_version`).
+- **Goal:** the components needed by the six spec topics (dot product, gradient, eigenvectors, SVD, softmax, KL divergence), documented for `{{helper_api}}`.
+- **Tasks:** `components/`, `api_doc.py`, `/lesson/api`; a zone test per component; one golden scene per spec topic.
+- **Done when:** written; static checks clean.
+
+### 3.6 `/video/assemble`
+- **Spec:** [sandbox.md](sandbox.md) §3 (`/video/assemble`), §9 ("Assembly detail").
+- **Goal:** scenes joined without re-encoding, subtitles shifted by measured durations.
+- **Tasks:** `assemble.py`, endpoint, a test joining 3 golden scenes.
+- **Done when:** written; static checks clean.
+
+### 3.7 Review gate – Step 3
+- Read-through: every endpoint, error kind and limit of sandbox.md §3–§8 is implemented; the `lesson` API matches the V3 prompt of video-pipeline.md.
+- `{{helper_api}}` text read by the user: is it enough for an LLM to write a scene?
+- **Added to the joint test list:** the sandbox test suite in the real container; isolation tests with the compose limits; golden renders looked at by a human; draft/final render times on 2-vCPU limits (confirm the render concurrency default).
+
+---
+
+## Step 4 – backend
+
+**Goal:** the backend's code is complete: the whole public API of architecture.md §6 for several isolated learners (accounts, keys, LLM status, topics with explanation and prerequisites, tests, Q&A, video), with jobs, SSE and resume-on-retry. Tests use `FakeLLM` / `FakeSandbox` (no real model, ever).
+
+**Detailed plan:** [backend.md](backend.md) (database, classes, services, testing) on top of [architecture.md](architecture.md) §5–§6 (layers, LLM provider, model selection, jobs, data rules, public API). Each feature's pipeline and prompts are in its pipeline doc: [explanation-pipeline.md](explanation-pipeline.md), [test-pipeline.md](test-pipeline.md), [video-pipeline.md](video-pipeline.md). Behaviour comes from [user_stories.md](user_stories.md).
+
+### 4.1 Foundation
+- **Spec:** [backend.md](backend.md) §1 (B1–B13), §2, §3, §4, §6.1, §6.3, §6.7, §7; [architecture.md](architecture.md) §5 (layers, data rules).
+- **Goal:** database, domain and wiring without features.
+- **Tasks:** `db/database.py` (pragmas, `BEGIN IMMEDIATE`), the first Alembic migration with **all** tables, indexes, `CHECK`s and views, `domain/` (enums, transitions, errors, `match_key`, test mix, numeric parsing), `UnitOfWork` (events after commit), repositories (every learner read takes `user_id`), `EventBus`, error handler, `AppContainer`, lifespan; database and domain tests.
+- **Done when:** written; static checks clean.
+
+### 4.2 Accounts
+- **Spec:** [backend.md](backend.md) §3.0, §6.6 (`AuthService`, `AccountService`, register flow, `Maintenance`), §6.7 (authentication dependency), §8 (accounts, isolation rows); [architecture.md](architecture.md) D4, §6 (auth/account endpoints), §9 (admin commands, backups); [user_stories.md](user_stories.md) Epic 1.
+- **Goal:** invite-only accounts with sessions (US-01, 40, 41, 45).
+- **Tasks:** `AuthService`, `cli.py`, throttling, `current_user` router dependency, account deletion, `Maintenance`; account tests; the **two-user isolation test** generated from the OpenAPI route list, so every later endpoint is covered automatically.
+- **Done when:** written; static checks clean.
+
+### 4.3 LLM access
+- **Spec:** [architecture.md](architecture.md) D2, D3, D5, D7, §1 (risk), §5 (LLM provider, model catalog and selection, API keys, LLM status); [backend.md](backend.md) §3.0 (`user_api_keys`, `user_settings`), §3.8, §6.2, §8 (provider, LLM status, secrets rows); [user_stories.md](user_stories.md) US-39, US-43, US-44, US-46.
+- **Goal:** keys, model choice, the provider with one retry rule, the call log and the live LLM status (incl. automatic re-check and *Check again*).
+- **Tasks:** `ModelCatalog`, `KeyVault`, `OpenAICompatProvider`, `StepLLM`, `LLMFactory`, `LLMStatusTracker`, `ModelService`, key/settings/models/status endpoints, SSE endpoint, startup check of every schema against the strict subset; `respx` provider tests, status tests, secrets test.
+- **Done when:** written; static checks clean.
+
+### 4.4 Jobs, prompts, sandbox client
+- **Spec:** [backend.md](backend.md) §3.7, §6.4, §6.5 ("Prompts" bullet); [architecture.md](architecture.md) §5 (Jobs); [sandbox.md](sandbox.md) §10; prompt conventions in [explanation-pipeline.md](explanation-pipeline.md) §9 and [test-pipeline.md](test-pipeline.md) §8.1.
+- **Goal:** the shared machinery of every pipeline.
+- **Tasks:** `JobRunner`, `JobContext`, startup recovery, `PromptLibrary` + `manifest.toml` hash test, `HttpSandboxClient`, `FakeSandbox`, `FakeLLM`; tests for resume, cancel-and-await, recovery.
+- **Done when:** written; static checks clean.
+
+### 4.5 Topics, explanation, prerequisites
+- **Spec:** [explanation-pipeline.md](explanation-pipeline.md), whole doc (stages 0–3, titles and matching, prompts §9); [backend.md](backend.md) §3.1, §3.2, §4 (`v_topic_summary`, `v_prerequisite`, `v_topic_lineage`, `v_topic_incoming_link`), §6.6 (create, explanation finished, unlock, delete flows); [architecture.md](architecture.md) §6 (topic and prerequisite endpoints, `TopicDetail`); [user_stories.md](user_stories.md) Epics 2–4, US-06.
+- **Goal:** US-02–US-18, US-38, US-42 through the API.
+- **Tasks:** prompt templates of explanation-pipeline.md §9, `TopicValidator`, `ExplanationPipeline` (write, checks incl. KaTeX via `quickjs`, `ConceptExtractor`), `TopicService`, `SuggestionService`, topic endpoints, `TopicDetail`; pipeline and service tests.
+- **Done when:** written; static checks clean.
+
+### 4.6 Tests
+- **Spec:** [test-pipeline.md](test-pipeline.md), whole doc (steps, evaluation, prompts P1–P5, T1); [backend.md](backend.md) §3.4, §4 (`v_test_summary`, `v_test_question_public`), §6.5 (`QuestionTypeHandler`), §6.6 (opening a test, closing the page, `ExamWatcher`), §6.7 (response schema families); [user_stories.md](user_stories.md) Epic 6.
+- **Goal:** US-25–US-31, backend side.
+- **Tasks:** prompt templates P1–P5, T1; generation and evaluation pipelines, `TestService` (`open` → `in_progress`, answers, heartbeat, leave, evaluate, retries, explain message), `ExamWatcher`; "tests closing" and **answer secrecy** tests.
+- **Done when:** written; static checks clean.
+
+### 4.7 Q&A
+- **Spec:** [backend.md](backend.md) §3.5, §4 (`v_chat_skipped_concept`), §6.5 (`ConceptExtractor`), §6.6 (chat question, retry flows); [architecture.md](architecture.md) §5 (Conversations); [explanation-pipeline.md](explanation-pipeline.md) §9.4 (extractor, Q&A variant); [test-pipeline.md](test-pipeline.md) §6, §8.7; [user_stories.md](user_stories.md) Epic 7, US-31.
+- **Goal:** US-32–US-37 and the Explain flow.
+- **Tasks:** chat prompts, `ChatAnswerPipeline`, held answers, `continue_`, `retry`, `explain_question`, `close`; service tests.
+- **Done when:** written; static checks clean.
+
+### 4.8 Video
+- **Spec:** [video-pipeline.md](video-pipeline.md), whole doc (algorithm steps 1–6, prompts V1–V4; V5 not in v1); [backend.md](backend.md) §3.3, §3.6, §6.5 (video bullet, `SceneStore`), §6.6 (unlock → `start_queued`); [sandbox.md](sandbox.md) §3, §10; [user_stories.md](user_stories.md) US-11, Epic 5.
+- **Goal:** US-11, US-19–US-24: a ~2-minute video with subtitles.
+- **Tasks:** prompt templates V1–V4 + the condensed `{{manim_guide}}`, V1/V2 with checks and `StateTracker`, V3/V4 with code checks, render-and-fix loop with one code regeneration per scene, `SceneStore`, final render, assembly, `MediaStore`, `VideoService` (one active video per learner, queued start at unlock, cancel, retry of failed scenes only), media endpoint with Range; pipeline tests (fix loop, regeneration, resume) and the video-limit concurrency test.
+- **Done when:** written; static checks clean; `openapi.json` exported for step 5.
+
+### 4.9 Review gate – Step 4
+- Read-through: every table, view and service method of backend.md exists; the exported OpenAPI schema matches architecture.md §6 (paths, status codes, `409`/`422` bodies); every backend.md §8 test level has tests.
+- **Added to the joint test list:** the backend test suite; a manual run against the shim (dev learner with the `claude-shim` key) for explanation, test, Q&A and one video per spec topic; the evaluation sets of explanation-pipeline.md §10 and video-pipeline.md; later, with OpenAI keys (costs money): the strict-schema contract test and the catalog defaults (architecture.md §12).
+
+---
+
+## Step 5 – frontend
+
+**Goal:** the frontend's code is complete: every Must and Should user story has its UI, against the API types generated from the backend's exported schema.
+
+**Detailed plan:** [frontend.md](frontend.md), whole doc; its build order is §13, which the substeps below follow. Rules: [architecture.md](architecture.md) §7; API: §6; behaviour: [user_stories.md](user_stories.md) (Layout and the epics).
+
+### 5.1 Base
+- **Spec:** [frontend.md](frontend.md) §2 (routes, route tree), §5 (query keys), §6.1, §6.2, §10 (errors, loading, auth).
+- **Goal:** primitives, typed API client, router with guards.
+- **Tasks:** `gen:api` from the exported `openapi.json`, `components/ui/` primitives, `api/client.ts` + errors + 401 handling, `router.tsx` with `RequireAuth` / `PublicOnly`, `paths.ts`, `queryKeys.ts`, MSW handlers typed from the schema; primitive and guard tests.
+- **Done when:** written; static checks clean.
+
+### 5.2 Auth, settings, LLM status, live updates
+- **Spec:** [frontend.md](frontend.md) §5.1 (`auth`, `account`, `llm` rows), §5.2 (`useLlmGate`), §6.3 (`llm/`, `auth/`, `account/`), §8; [architecture.md](architecture.md) §5 (LLM status), §6 (SSE events); [user_stories.md](user_stories.md) Epic 1.
+- **Goal:** US-01, 39–41, 43–46.
+- **Tasks:** login/register pages, settings page, `LlmStatusIndicator` with *Check again*, `useLlmGate` / `LlmGatedButton`, `lib/events.ts`; tests of the event mapping and `LlmGatedButton`.
+- **Done when:** written; static checks clean.
+
+### 5.3 Topics
+- **Spec:** [frontend.md](frontend.md) §3 (layout), §6.2 (`MathMarkdown`, `AsyncState`), §6.3 (`topics/`), §7; [user_stories.md](user_stories.md) Epics 1–2, 4.
+- **Goal:** US-02–US-12, 18, 38.
+- **Tasks:** `AppShell`, sidebar, new-topic page, topic page with `AsyncState`, `MathMarkdown`; `MathMarkdown` XSS tests.
+- **Done when:** written; static checks clean.
+
+### 5.4 Prerequisites and breadcrumb
+- **Spec:** [frontend.md](frontend.md) F3, §5.2 (`useTrail`, `useOpenPrerequisite`), §6.3 (`prerequisites/`); [backend.md](backend.md) §4 (`v_prerequisite` states); [user_stories.md](user_stories.md) Epic 3.
+- **Goal:** US-13–US-17, US-42.
+- **Tasks:** components and hooks of the Spec; `PrerequisiteItem` tests for the four states.
+- **Done when:** written; static checks clean.
+
+### 5.5 Q&A
+- **Spec:** [frontend.md](frontend.md) F4, §5.2 (`useChatVisible`), §6.3 (`chat/`); [user_stories.md](user_stories.md) Epic 7.
+- **Goal:** US-32–US-37.
+- **Done when:** written; static checks clean.
+
+### 5.6 Tests
+- **Spec:** [frontend.md](frontend.md) F1, F2, §3 (pinned practice test), §5.2 (`useAnswerDraft`, `useTestPresence`, `useExamBlocker`), §6.3 (`tests/`), §10 (exam reopened), §11; [backend.md](backend.md) §6.6 (opening a test, closing the page); [user_stories.md](user_stories.md) Epic 6.
+- **Goal:** US-25–US-31.
+- **Tasks:** menu, config, `TestRunner`, practice panel, exam route with blocker and `beforeunload`, `useAnswerDraft`, `useTestPresence`, result page, *Explain*; the frontend.md §11 tests for answers, presence and exam.
+- **Done when:** written; static checks clean.
+
+### 5.7 Video
+- **Spec:** [frontend.md](frontend.md) §5.2 (`useVideoReadyToast`), §6.3 (`video/`); [backend.md](backend.md) §4 (`video_busy`, `video_active`); [user_stories.md](user_stories.md) US-11, Epic 5.
+- **Goal:** US-11, US-19–US-24.
+- **Tasks:** video menu (one active video per learner, tooltip names the topic), config dialog, player with download, "video ready" toast.
+- **Done when:** written; static checks clean.
+
+### 5.8 Polish
+- **Spec:** [frontend.md](frontend.md) F9, §6.1 (`Sheet`), §9 (accessibility rules), §11.
+- **Goal:** sheets below 1024 px, accessibility rules, the remaining frontend.md §11 tests.
+- **Done when:** written; static checks clean.
+
+### 5.9 Review gate – Step 5
+- Read-through: every component and hook of frontend.md §5–§8 exists; every Must and Should user story has its UI (checklist US-xx → component).
+- **Added to the joint test list:** the frontend test suite; the user-story walkthrough in the browser.
+
+---
+
+## Joint local testing (after step 5, together with the user)
+
+Not part of the five steps and not done alone. Everything runs **locally**; nothing is deployed.
+
+1. Build and start the dev stack (`README.md`); work through the joint test list collected at each review gate, in step order: chassis → shim → sandbox → backend → frontend.
+2. The user logs in to the Claude CLI; the shim contract test and the manual LLM runs use it.
+3. Walk through every Must and Should user story in the browser; failures become tasks, fixed and re-tested.
+4. A local production-mode run (`APP_ENV=production`, the built `web` image).
+
+**Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.
