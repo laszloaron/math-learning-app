@@ -256,7 +256,8 @@ COPY lesson/ /opt/lessonlib/lesson/
 # Renders run with `python -I`, which ignores PYTHONPATH. A .pth file in site-packages is still
 # read in isolated mode (only -S turns it off), so it makes `lesson` importable for the scenes.
 RUN echo /opt/lessonlib > "$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')/lesson.pth"
-ENV PYTHONPATH=/app/src shell_escape=f openin_any=p openout_any=p
+ENV PYTHONPATH=/app/src shell_escape=f openin_any=p openout_any=p PYTHONUNBUFFERED=1
+WORKDIR /tmp                        # the root filesystem is read-only; /tmp is the only writable place
 USER manimuser
 RUN python -m manim checkhealth     # build fails if LaTeX/dvisvgm/Cairo are broken
 CMD ["uvicorn", "sandbox.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
@@ -275,7 +276,7 @@ CMD ["uvicorn", "sandbox.main:app", "--host", "0.0.0.0", "--port", "8000", "--wo
 | `cpus`, `mem_limit`, `pids_limit` | 1.5 / 3 GB / 512 (2-vCPU VPS) | protects the backend and `web` on the same server |
 | `init: true` | | reaps the killed render processes |
 | `restart: unless-stopped` + healthcheck on `/health` | | see residual risk below |
-| `environment` | none from `.env` | the sandbox gets no secret, not even indirectly |
+| `environment` | only `RENDER_CONCURRENCY` (X8: 1, or 2 on 4 vCPU); never `env_file` | the sandbox gets no secret, not even indirectly |
 
 **Residual risks (accepted, architecture.md §4):**
 - Runs share one user, so a scene could read another run's temp files (scene code and storyboards: math content) or send signals to the service process. A killed service is restarted by compose; the backend sees `5xx` and retries. *Upgrade path if needed:* a pool of run users (one per concurrency slot), which needs `CAP_SETUID`/`CAP_SETGID` for the service.

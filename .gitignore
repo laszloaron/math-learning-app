@@ -1,1 +1,27 @@
 /.claude
+
+# secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/coverage/
+
+# local data from running the backend outside Docker
+backend/data/
+backend/media/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

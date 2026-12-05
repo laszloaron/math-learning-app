@@ -1,0 +1,81 @@
+# Production stack: web, backend, sandbox (docs/architecture.md §2).
+# Development: docker compose -f compose.yaml -f compose.dev.yaml up --build
+
+services:
+  web:
+    build: ./frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env}
+    ports:
+      - "80:80"        # Let's Encrypt check, redirect to HTTPS
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    networks:
+      - app
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      MEDIA_DIR: /media
+      SANDBOX_URL: http://sandbox:8000
+    volumes:
+      - data:/data      # app.db (SQLite, WAL), backups/
+      - media:/media    # videos/<video_id>/
+    networks:
+      - app             # internet: the LLM provider
+      - sandbox_net
+    # no ports: only web reaches it
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+  sandbox:
+    # Runs all LLM-written code. The container is the security boundary
+    # (docs/sandbox.md X1, §8): no internet, no volume, no secrets.
+    build: ./sandbox
+    environment:
+      # Only non-secret limits; never env_file (the sandbox gets no secret).
+      RENDER_CONCURRENCY: ${RENDER_CONCURRENCY:-1}
+    networks:
+      - sandbox_net
+    # no ports, no volumes
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # 2-vCPU VPS values (docs/sandbox.md §8)
+    cpus: 1.5
+    mem_limit: 3g
+    pids_limit: 512
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+networks:
+  app: {}
+  sandbox_net:
+    internal: true   # generated code can't reach the internet, the provider or web
+
+volumes:
+  data: {}
+  media: {}
+  caddy_data: {}

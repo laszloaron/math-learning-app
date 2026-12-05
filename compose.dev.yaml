@@ -1,0 +1,27 @@
+# Development override (docs/architecture.md §9):
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+# Start llm-shim on the host first (cd llm-shim && uv run shim).
+# The frontend dev server runs on the host (cd frontend && npm run dev).
+
+services:
+  web:
+    environment:
+      SITE_ADDRESS: ":80"            # plain HTTP, no certificate
+    ports: !override
+      - "127.0.0.1:8080:80"          # loopback only
+
+  backend:
+    environment:
+      APP_ENV: development
+      ENABLE_DEV_SHIM: "true"
+      WATCHFILES_FORCE_POLLING: "true"   # Windows: file events don't reach containers
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/config:/app/config
+      - ./backend/alembic:/app/alembic
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/src"]
+    ports:
+      - "127.0.0.1:8000:8000"        # Swagger UI, Vite proxy; loopback only
+    extra_hosts:
+      # Linux needs this mapping; Docker Desktop has it already (docs/llm-shim.md §6).
+      - "host.docker.internal:host-gateway"

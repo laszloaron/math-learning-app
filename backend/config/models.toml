@@ -1,0 +1,117 @@
+# Model catalog (docs/architecture.md §5, "Model catalog and model selection").
+#
+# A model dropdown shows the catalog models the learner's key can use
+# (catalog ∩ the key's GET /v1/models). Defaults are chosen by measuring on the
+# evaluation set (architecture.md §12); `recommended_for` is filled from those measurements.
+#
+# Fields per model:
+#   id                  the provider's model id
+#   provider            a key of [providers]
+#   label               shown in the dropdown
+#   tier                "small" | "strong"
+#   structured_output   strict JSON-schema output supported
+#   vision              image input supported (only V5 needs it; not in v1)
+#   temperature         accepts `temperature`
+#   reasoning_effort    accepts `reasoning_effort`
+#   reasoning_allowance extra output tokens added to the limit for reasoning models
+#                       (explanation-pipeline.md §9)
+#   recommended_for     panels where the model is known to work well: topic | video | test | chat
+#   input_price, output_price
+#                       USD per million tokens. Leave a price out when it is unknown: the
+#                       call's cost_usd is then null (backend.md §3.8). Never guess a price.
+
+[providers.openai]
+base_url = "https://api.openai.com/v1"
+key = "learner"           # the learner's own key
+
+[providers.claude-shim]
+# Dev only: enabled by ENABLE_DEV_SHIM=true; the base_url comes from the backend's
+# CLAUDE_SHIM_BASE_URL setting (llm-shim.md, architecture.md §5).
+base_url = "settings:claude_shim_base_url"
+key = "learner"           # the dev learner saves SHIM_API_KEY as their key
+dev_only = true
+
+# --- OpenAI (v1) -------------------------------------------------------------
+# TODO(implementation-plan 4.9): confirm the current model ids and fill in the prices
+# from OpenAI's price list before release.
+
+[[models]]
+id = "gpt-5-nano"
+provider = "openai"
+label = "GPT-5 nano"
+tier = "small"
+structured_output = true
+vision = true
+temperature = false
+reasoning_effort = true
+reasoning_allowance = 4000
+recommended_for = []
+
+[[models]]
+id = "gpt-5-mini"
+provider = "openai"
+label = "GPT-5 mini"
+tier = "small"
+structured_output = true
+vision = true
+temperature = false
+reasoning_effort = true
+reasoning_allowance = 4000
+recommended_for = []
+
+[[models]]
+id = "gpt-5"
+provider = "openai"
+label = "GPT-5"
+tier = "strong"
+structured_output = true
+vision = true
+temperature = false
+reasoning_effort = true
+reasoning_allowance = 8000
+recommended_for = []
+
+# --- claude-shim (dev only; llm-shim.md §7 "Catalog entries") ----------------
+# Price 0: the developer's subscription pays.
+
+[[models]]
+id = "haiku"
+provider = "claude-shim"
+label = "Claude Haiku (dev shim)"
+tier = "small"
+structured_output = true
+vision = false
+temperature = false
+reasoning_effort = true
+reasoning_allowance = 0
+recommended_for = []
+input_price = 0.0
+output_price = 0.0
+
+[[models]]
+id = "sonnet"
+provider = "claude-shim"
+label = "Claude Sonnet (dev shim)"
+tier = "strong"
+structured_output = true
+vision = false
+temperature = false
+reasoning_effort = true
+reasoning_allowance = 0
+recommended_for = []
+input_price = 0.0
+output_price = 0.0
+
+[[models]]
+id = "opus"
+provider = "claude-shim"
+label = "Claude Opus (dev shim)"
+tier = "strong"
+structured_output = true
+vision = false
+temperature = false
+reasoning_effort = true
+reasoning_allowance = 0
+recommended_for = []
+input_price = 0.0
+output_price = 0.0

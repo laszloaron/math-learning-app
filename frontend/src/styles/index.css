@@ -1,0 +1,53 @@
+/* Styling (docs/frontend.md §9): Tailwind v4 with semantic tokens. Components use tokens by
+   name only (bg-surface, text-muted, ...), never raw palette colours. The values are
+   placeholders, chosen in implementation-plan 5.1. KaTeX CSS is imported here once (5.3). */
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@theme {
+  /* Surfaces */
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f6f7f9;
+  --color-border: #e2e5ea;
+
+  /* Text */
+  --color-text: #1a1d23;
+  --color-text-muted: #5b6270;
+  --color-text-inverted: #ffffff;
+
+  /* Brand: one accent colour */
+  --color-primary: #3b5bdb;
+  --color-primary-hover: #2f4ac0;
+  --color-on-primary: #ffffff;
+
+  /* Status (+ soft backgrounds) */
+  --color-success: #2b8a3e;
+  --color-success-soft: #ebfbee;
+  --color-warning: #e67700;
+  --color-warning-soft: #fff4e6;
+  --color-danger: #c92a2a;
+  --color-danger-soft: #fff5f5;
+  --color-info: #1971c2;
+  --color-info-soft: #e7f5ff;
+
+  /* Shape */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --shadow-panel: 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.12);
+
+  /* Type: Inter is self-hosted in 5.1; math keeps KaTeX's fonts */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

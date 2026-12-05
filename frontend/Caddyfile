@@ -1,0 +1,35 @@
+# docs/architecture.md §2: one origin (no CORS). Caddy gets and renews the HTTPS certificate
+# for SITE_ADDRESS itself; in dev SITE_ADDRESS is ":80" (plain HTTP, compose.dev.yaml).
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# KaTeX sets inline styles, hence style-src 'unsafe-inline'. No outside images
+		# (MathMarkdown disallows img, frontend.md §6.2).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# API and SSE: flush at once, so server-sent events aren't buffered.
+	handle /api/* {
+		reverse_proxy backend:8000 {
+			flush_interval -1
+		}
+	}
+
+	# Videos: served by the backend after the ownership check (backend.md §3.6), never from disk here.
+	handle /media/* {
+		reverse_proxy backend:8000
+	}
+
+	# The single-page app: unknown paths fall back to index.html (client-side routes).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

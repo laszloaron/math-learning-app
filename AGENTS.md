@@ -4,11 +4,13 @@ An app that explains math topics (focus: the math of ML) as text and optional sh
 
 It is a **hosted web app** on one server (Hostinger VPS, Docker Compose, Caddy with HTTPS). Learners join with an invite link from the owner (no public sign-up) and use **their own LLM API key** (OpenAI in v1), stored encrypted on the server. Every learner sees only their own data. In development, the Claude Code CLI stands in for OpenAI through `llm-shim`, an OpenAI-compatible wrapper on the developer's machine; it is never deployed.
 
-## Structure (planned, see `docs/architecture.md` §8)
-- `frontend/`: React + TypeScript + Vite, served by Caddy in the `web` container.
-- `backend/`: FastAPI, pipelines, background jobs, SQLite, accounts and API keys. The only service the browser talks to, and the only one that calls the LLM (through the `openai` SDK). The model catalog is `backend/config/models.toml`.
-- `sandbox/`: runs all generated code (Manim scenes, numerical test solutions) with no internet access and no shared volume. Owns the `lesson` helper library.
-- `llm-shim/`: dev only, runs on the host. OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`) around the Claude Code CLI. No prompts or business logic here.
+## Structure (see `docs/architecture.md` §8)
+Each service folder has its own `AGENTS.md` (rules, commands, which doc sections to read); read it before working in that folder.
+- `frontend/` ([AGENTS.md](frontend/AGENTS.md)): React + TypeScript + Vite, served by Caddy in the `web` container (`Dockerfile`, `Caddyfile`).
+- `backend/` ([AGENTS.md](backend/AGENTS.md)): FastAPI, pipelines, background jobs, SQLite, accounts and API keys. The only service the browser talks to, and the only one that calls the LLM (through the `openai` SDK). The model catalog is `backend/config/models.toml`.
+- `sandbox/` ([AGENTS.md](sandbox/AGENTS.md)): runs all generated code (Manim scenes, numerical test solutions) with no internet access and no shared volume. Owns the `lesson` helper library.
+- `llm-shim/` ([AGENTS.md](llm-shim/AGENTS.md)): dev only, runs on the host. OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`) around the Claude Code CLI. No prompts or business logic here.
+- Root: `compose.yaml` (production), `compose.dev.yaml` (dev override), `.env.example`, `README.md` (how to run).
 
 ## Docs
 - `docs/implementation-plan.md`: the build order in 5 steps (chassis, llm-shim, sandbox, backend, frontend), each substep with its Spec sections, goal and "done when", plus the review gates. Rules: the docs are the spec; no LLM calls and no test runs during implementation (testing is done together with the user afterwards). Read it before starting any implementation work.
@@ -30,4 +32,4 @@ It is a **hosted web app** on one server (Hostinger VPS, Docker Compose, Caddy w
 - Generation settings per step (temperature or reasoning effort, output limits): the "Prompts" section of each pipeline doc.
 
 ## Status
-Architecture decided (hosted, bring-your-own-key, invite-only); no code yet. First build step: `docs/implementation-plan.md` step 1 (chassis).
+Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) is written and waiting for the user's review; next is step 2 (llm-shim) after sign-off. Nothing has been run or tested yet (joint testing after step 5).

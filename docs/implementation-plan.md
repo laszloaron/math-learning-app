@@ -1,6 +1,6 @@
 # Implementation plan
 
-> **Status:** planned 2026-12-05, not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
+> **Status:** step 1 written 2026-12-05 (1.1–1.6 done, static checks clean), waiting for the user's sign-off; steps 2–5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
 
 ## Order and why
 
@@ -44,37 +44,37 @@ Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM 
 
 **Detailed plan:** [architecture.md](architecture.md) §2 (containers, networks, volumes), §8 (folder structure), §9 (running), §10 (libraries); plus the layout and container sections of each service doc below.
 
-### 1.1 Root files
+### [x] 1.1 Root files
 - **Spec:** [architecture.md](architecture.md) §2, §8, §9; [sandbox.md](sandbox.md) §8 (compose settings of the sandbox); [llm-shim.md](llm-shim.md) §6 (reaching the shim from the container).
 - **Goal:** the compose setup of architecture.md §2 and §9 exists.
 - **Tasks:** `README.md` (how to run dev/prod, links to docs), `.gitignore`, `.env.example` (`APP_ENV`, `APP_ENCRYPTION_KEY`, `SITE_ADDRESS`, limits, `SHIM_API_KEY`), `compose.yaml` (services `web`, `backend`, `sandbox`; networks `app` and `sandbox_net` with `internal: true`; volumes `data`, `media`, `caddy_data`; only `web` publishes 80/443; sandbox hardening from sandbox.md §8: `read_only`, `tmpfs /tmp`, `cap_drop`, `no-new-privileges`, limits, `init`, no env; healthchecks), `compose.dev.yaml` (`APP_ENV=development`, `ENABLE_DEV_SHIM=true`, bind mounts, `uvicorn --reload`, `WATCHFILES_FORCE_POLLING=true`, `127.0.0.1:8080` web and `127.0.0.1:8000` backend, `extra_hosts: host.docker.internal:host-gateway`).
 - **Done when:** the files exist and match architecture.md §2 tables (ports, networks, volumes) line by line.
 
-### 1.2 backend chassis
+### [x] 1.2 backend chassis
 - **Spec:** [backend.md](backend.md) §5 (package layout), §7 (startup rules); [architecture.md](architecture.md) §5 (model catalog fields), §10.
 - **Goal:** the backend package with the folder layout of backend.md §5.
 - **Tasks:** `pyproject.toml` + `uv.lock` (libraries of architecture.md §10; dev: `pytest`, `pytest-asyncio`, `respx`, `ruff`, `pyright`), `Dockerfile` (Python 3.12 slim, uv), empty packages of backend.md §5, `main.py` with a `GET /api/health` stub, `config.py` (`Settings` with `APP_ENV` default `production` and the refuse-to-start rules of backend.md §7), `config/models.toml` with the catalog fields of architecture.md §5 (the `claude-shim` entries from llm-shim.md §7; OpenAI entries with `TODO` prices), Alembic init with `render_as_batch=True`, a health test and a refuse-to-start test.
 - **Done when:** files written; `ruff` and `pyright` clean.
 
-### 1.3 sandbox chassis
+### [x] 1.3 sandbox chassis
 - **Spec:** [sandbox.md](sandbox.md) §8 (Dockerfile, compose), §9 (package layout), §7.1 (`lesson` layout).
 - **Goal:** the sandbox package and the image definition of sandbox.md §8.
 - **Tasks:** `pyproject.toml` + `requirements.lock` (hashes, `uv export`), `Dockerfile` exactly as sandbox.md §8 (incl. the `.pth` file for `lesson` and `manim checkhealth`), `src/sandbox/main.py` with a `GET /health` stub, `lesson/__init__.py` placeholder, test folder.
 - **Done when:** files written; static checks clean.
 
-### 1.4 llm-shim chassis
+### [x] 1.4 llm-shim chassis
 - **Spec:** [llm-shim.md](llm-shim.md) §7 (layout, settings, startup checks).
 - **Goal:** the shim package of llm-shim.md §7 with its settings and startup checks.
 - **Tasks:** `pyproject.toml` + `uv.lock` with a `shim` script, `src/shim/` modules as stubs, `settings.py` (all settings of llm-shim.md §7), `README.md`, tests folder.
 - **Done when:** files written; static checks clean.
 
-### 1.5 frontend chassis
+### [x] 1.5 frontend chassis
 - **Spec:** [frontend.md](frontend.md) §4 (folders, import rules), §9 (styling stack, tokens), §11 (tooling, scripts); [architecture.md](architecture.md) §7.
 - **Goal:** the Vite app skeleton of frontend.md §4 and §11, and its Caddy image.
 - **Tasks:** Vite + React + TS (`npm install`, `package-lock.json`), Tailwind v4 with the token names of frontend.md §9 (placeholder values), eslint (incl. the `no-restricted-paths` import rules of frontend.md §4) + prettier, Vitest + Testing Library + MSW setup, `@/` alias, empty folder tree, scripts `dev` / `build` / `test` / `lint` / `gen:api`, Vite proxy for `/api` and `/media`. `Dockerfile` (Node build → Caddy) and `Caddyfile` (`{$SITE_ADDRESS}`, `reverse_proxy /api/* /media/*` to the backend with `flush_interval -1` for SSE, SPA fallback to `index.html`, security headers).
 - **Done when:** files written; `eslint`, `tsc --noEmit`, `prettier` clean.
 
-### 1.6 AGENTS.md files
+### [x] 1.6 AGENTS.md files
 - **Spec:** the decision tables of each service doc ([backend.md](backend.md) §1, [sandbox.md](sandbox.md) §2, [llm-shim.md](llm-shim.md) §2, [frontend.md](frontend.md) §1) and [architecture.md](architecture.md) §5 (backend layers, data rules), §7 (frontend rules).
 - **Goal:** an agent working in one service finds what it needs without loading all docs.
 - **Tasks:** one `AGENTS.md` per service, **at most ~50 lines each**: purpose (2–3 lines); which doc sections to read for which task (links, not copies); commands; the hard rules of that service (e.g. backend: layer direction, `user_id` on every learner read, no transaction across an LLM call; sandbox: the container is the security boundary, no state; shim: no business logic, never deployed; frontend: server data only via Query hooks, generated API types, one `MathMarkdown`); "Detailed plan: [service doc], build order §N; overall order: docs/implementation-plan.md step N"; current status. Root `AGENTS.md`: link the four files and this plan.
@@ -303,5 +303,18 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
 2. The user logs in to the Claude CLI; the shim contract test and the manual LLM runs use it.
 3. Walk through every Must and Should user story in the browser; failures become tasks, fixed and re-tested.
 4. A local production-mode run (`APP_ENV=production`, the built `web` image).
+
+### Joint test list (filled at each review gate)
+
+**Step 1 – chassis**
+- [ ] `docker compose -f compose.yaml -f compose.dev.yaml up --build` builds all three images and starts them (README). The sandbox build includes `manim checkhealth`.
+- [ ] The production stack also builds and starts (`compose.yaml` alone, `SITE_ADDRESS=localhost`, a real `APP_ENCRYPTION_KEY`), and the backend refuses to start without the key.
+- [ ] Sandbox isolation: from inside the sandbox, no internet and no connection to `web`. The root filesystem is read-only; only `/tmp` is writable.
+- [ ] From inside the backend container, `host.docker.internal:8001` reaches the shim on the host (architecture.md §12, llm-shim.md §6).
+- [ ] `python -I -c "import lesson"` works in the sandbox (the `.pth` file).
+- [ ] `requirements.lock` vs the Manim image: `pip install --require-hashes` may change versions of packages the image already has (e.g. pydantic, numpy deps). Check `pip check` and `manim checkhealth` after the build.
+- [ ] `GET /api/health` through `web` (`127.0.0.1:8080`) and directly (`127.0.0.1:8000`); the Caddy security headers and the CSP don't break the placeholder page.
+- [ ] Backend, sandbox and shim test suites (`uv run pytest`) and frontend tests (`npm test`) run green.
+- Note: `npm audit` reports 2 moderate findings in `postcss-selector-parser` (through `@tailwindcss/typography`, build time only); re-check before release.
 
 **Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.
