@@ -6,13 +6,13 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class StartupRefused(ValueError):
+class StartupRefused(RuntimeError):
     """The settings are not allowed in this environment; the backend must not start."""
 
 
@@ -54,21 +54,26 @@ class Settings(BaseSettings):
         # backend.md §3.0: Secure is off only in development (http://localhost).
         return self.is_production
 
-    @model_validator(mode="after")
-    def _refuse_unsafe_production(self) -> Self:
-        """backend.md §7 step 1: refuse to start in production with unsafe settings."""
-        if not self.is_production:
-            return self
-        problems: list[str] = []
-        if self.app_encryption_key is None or not self.app_encryption_key.get_secret_value():
-            problems.append("APP_ENCRYPTION_KEY is missing")
-        if self.llm_log_payloads:
-            problems.append("LLM_LOG_PAYLOADS=true is not allowed in production")
-        if self.enable_dev_shim:
-            problems.append("ENABLE_DEV_SHIM=true is not allowed in production")
-        if problems:
-            raise StartupRefused("Refusing to start (APP_ENV=production): " + "; ".join(problems))
-        return self
+
+def refuse_unsafe_production(settings: Settings) -> None:
+    """backend.md §7 step 1: refuse to start in production with unsafe settings.
+
+    Deliberately not a pydantic validator: pydantic wraps a validator's error in a
+    ValidationError that prints the raw input, which includes APP_ENCRYPTION_KEY (B13).
+    The message here names the problems only, never a value.
+    """
+    if not settings.is_production:
+        return
+    problems: list[str] = []
+    key = settings.app_encryption_key
+    if key is None or not key.get_secret_value():
+        problems.append("APP_ENCRYPTION_KEY is missing")
+    if settings.llm_log_payloads:
+        problems.append("LLM_LOG_PAYLOADS=true is not allowed in production")
+    if settings.enable_dev_shim:
+        problems.append("ENABLE_DEV_SHIM=true is not allowed in production")
+    if problems:
+        raise StartupRefused("Refusing to start (APP_ENV=production): " + "; ".join(problems))
 
 
 @lru_cache

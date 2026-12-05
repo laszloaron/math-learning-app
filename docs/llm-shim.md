@@ -148,7 +148,7 @@ The shim spends the developer's subscription, so it must answer only the backend
 | Windows / macOS (Docker Desktop) | `host.docker.internal` is forwarded to the host's loopback | `SHIM_HOST=127.0.0.1` (default) |
 | Linux | `extra_hosts: ["host.docker.internal:host-gateway"]` in `compose.dev.yaml`; the shim must listen on the Docker bridge address | `SHIM_HOST=172.17.0.1` (the bridge IP), never `0.0.0.0` |
 
-Verify the Windows row once with a request from inside the backend container (open question in architecture.md §12).
+Windows row verified 2026-12-05 (Docker Desktop, shim on `127.0.0.1`). A request from the container arrives with client address `127.0.0.1`, so the `Host` allowlist, not the address, is what tells it apart; the bearer key is the real protection.
 
 ## 7. Package layout and configuration
 

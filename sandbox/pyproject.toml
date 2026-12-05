@@ -2,7 +2,9 @@
 name = "math-learning-sandbox"
 version = "0.1.0"
 description = "Runs all LLM-written code: numerical solutions, Manim scenes, assembly (docs/sandbox.md)."
-requires-python = ">=3.12,<3.13"
+# Python must match the base image manimcommunity/manim:v0.22.1 (3.14): requirements.lock only
+# hashes wheels for this version, and the image has no compiler for a source build.
+requires-python = ">=3.14,<3.15"
 # What the image installs on top of manimcommunity/manim:v0.22.1 (exported to
 # requirements.lock with hashes: `uv export --no-dev --no-group image --no-emit-project`).
 dependencies = [
@@ -43,7 +45,7 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py314"
 src = ["src", ".", "tests"]
 
 [tool.ruff.lint]
@@ -51,7 +53,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC"]
 
 [tool.pyright]
 include = ["src", "lesson", "tests"]
-pythonVersion = "3.12"
+pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"

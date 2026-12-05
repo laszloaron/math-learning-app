@@ -259,9 +259,15 @@ RUN echo /opt/lessonlib > "$(python -c 'import sysconfig; print(sysconfig.get_pa
 ENV PYTHONPATH=/app/src shell_escape=f openin_any=p openout_any=p PYTHONUNBUFFERED=1
 WORKDIR /tmp                        # the root filesystem is read-only; /tmp is the only writable place
 USER manimuser
-RUN python -m manim checkhealth     # build fails if LaTeX/dvisvgm/Cairo are broken
+# Build fails if LaTeX/dvisvgm/Cairo are broken. checkhealth exits 0 even when a check fails and
+# ends with an interactive prompt (which aborts without stdin), so its output is checked instead.
+RUN python -m manim checkhealth < /dev/null > /tmp/checkhealth.log 2>&1; \
+    cat /tmp/checkhealth.log; grep -q "No problems detected" /tmp/checkhealth.log; \
+    status=$?; rm -f /tmp/checkhealth.log; exit $status
 CMD ["uvicorn", "sandbox.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
 ```
+
+**Python version:** the base image ships Python **3.14**, so `sandbox/pyproject.toml` requires `>=3.14,<3.15`. `uv lock` keeps only wheels that match `requires-python`; locked for another version, `requirements.lock` has no wheel for the image and pip tries a source build, which fails (no compiler in the image).
 
 `compose.yaml` (sandbox service):
 

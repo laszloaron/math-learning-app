@@ -426,7 +426,7 @@ Checks that span several objects, such as "this scene's start state equals the p
 
 ## 12. Open questions
 
-- Check that a host service bound to `127.0.0.1` is reachable from a container as `host.docker.internal` (Docker Desktop on Windows: yes as far as known; Linux needs the `host-gateway` mapping and the shim bound to the Docker bridge address). Only affects dev.
+- ~~Check that a host service bound to `127.0.0.1` is reachable from a container as `host.docker.internal`~~ Verified on Docker Desktop for Windows 2026-12-05 (implementation-plan joint test list). Still unverified on Linux (it needs the `host-gateway` mapping and the shim bound to the Docker bridge address). Only affects dev.
 - ~~Pin the fields of the CLI's JSON output~~ Done for CLI 2.1.337 ([llm-shim.md](llm-shim.md) §8); the contract test keeps them true. Still open: the exact output of a logged-out CLI and of a reached usage limit.
 - Run the strict-schema contract test against OpenAI for every schema in the pipeline docs.
 - Default models in the catalog: decide by measuring on the evaluation set, separately for each tier.

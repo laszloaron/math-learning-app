@@ -1,6 +1,6 @@
 # Implementation plan
 
-> **Status:** step 1 written 2026-12-05 (1.1–1.6 done, static checks clean), waiting for the user's sign-off; steps 2–5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
+> **Status:** step 1 done 2026-12-05: written, static checks clean, and its joint test list run (results under "Joint test list"); waiting for the user's sign-off. Steps 2–5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
 
 ## Order and why
 
@@ -80,7 +80,7 @@ Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM 
 - **Tasks:** one `AGENTS.md` per service, **at most ~50 lines each**: purpose (2–3 lines); which doc sections to read for which task (links, not copies); commands; the hard rules of that service (e.g. backend: layer direction, `user_id` on every learner read, no transaction across an LLM call; sandbox: the container is the security boundary, no state; shim: no business logic, never deployed; frontend: server data only via Query hooks, generated API types, one `MathMarkdown`); "Detailed plan: [service doc], build order §N; overall order: docs/implementation-plan.md step N"; current status. Root `AGENTS.md`: link the four files and this plan.
 - **Done when:** each file is ≤ ~50 lines and every rule in it links to the doc section it comes from.
 
-### 1.7 Review gate – Step 1
+### [x] 1.7 Review gate – Step 1
 - Read-through against architecture.md §2, §8, §9 and sandbox.md §8: every container, network, port, volume and hardening setting is in the files.
 - Static checks clean in all four folders; AGENTS.md sizes checked.
 - **Added to the joint test list:** the stack builds and starts from `README.md`; sandbox has no internet and can't reach `web`; the backend reaches the host at `host.docker.internal:8001` (architecture.md §12); `python -I -c "import lesson"` works in the sandbox.
@@ -306,15 +306,16 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
 
 ### Joint test list (filled at each review gate)
 
-**Step 1 – chassis**
-- [ ] `docker compose -f compose.yaml -f compose.dev.yaml up --build` builds all three images and starts them (README). The sandbox build includes `manim checkhealth`.
-- [ ] The production stack also builds and starts (`compose.yaml` alone, `SITE_ADDRESS=localhost`, a real `APP_ENCRYPTION_KEY`), and the backend refuses to start without the key.
-- [ ] Sandbox isolation: from inside the sandbox, no internet and no connection to `web`. The root filesystem is read-only; only `/tmp` is writable.
-- [ ] From inside the backend container, `host.docker.internal:8001` reaches the shim on the host (architecture.md §12, llm-shim.md §6).
-- [ ] `python -I -c "import lesson"` works in the sandbox (the `.pth` file).
-- [ ] `requirements.lock` vs the Manim image: `pip install --require-hashes` may change versions of packages the image already has (e.g. pydantic, numpy deps). Check `pip check` and `manim checkhealth` after the build.
-- [ ] `GET /api/health` through `web` (`127.0.0.1:8080`) and directly (`127.0.0.1:8000`); the Caddy security headers and the CSP don't break the placeholder page.
-- [ ] Backend, sandbox and shim test suites (`uv run pytest`) and frontend tests (`npm test`) run green.
+**Step 1 – chassis** (run 2026-12-05, Docker Desktop on Windows; results below)
+- [x] `docker compose -f compose.yaml -f compose.dev.yaml up --build` builds all three images and starts them; all healthy. *Found:* the Manim image ships Python 3.14, the sandbox was locked for 3.12, so pip tried to compile `pydantic-core` (no compiler) → sandbox re-locked for 3.14 (sandbox.md §8). `manim checkhealth` exits 0 even on failure and ends with a prompt that aborts the build → the Dockerfile now checks its output.
+- [x] The production stack builds and starts (`compose.yaml` alone, `SITE_ADDRESS=localhost`): HTTPS 200, HTTP → 308 to HTTPS, only `web` publishes ports. The backend refuses to start (exit 3) without the key, with `ENABLE_DEV_SHIM=true` and with `LLM_LOG_PAYLOADS=true`. *Found:* the refusal was a pydantic validator, whose error prints the raw settings, including the encryption key (B13) → now a plain check in the lifespan; the message names problems only (test added).
+- [x] Sandbox isolation: no internet, no DNS, `web` unreachable; root filesystem read-only, `/tmp` writable; `manimuser`, no capabilities, `NoNewPrivs`; no secrets in the environment. Note: the backend (`backend:8000`) is reachable from the sandbox, as designed (shared `sandbox_net`).
+- [x] From inside the backend container, `host.docker.internal:8001` reaches the shim on the host (Windows, shim bound to `127.0.0.1`). The request arrives with client address `127.0.0.1`, so only the `Host` header tells it apart from a local caller.
+- [x] `python -I -c "import lesson"` works in the sandbox (Python 3.14.10, `/opt/lessonlib/lesson`).
+- [x] `requirements.lock` vs the Manim image: `pip check` reports no broken requirements; `checkhealth` healthy.
+- [x] `GET /api/health` 200 through `web` (`127.0.0.1:8080`) and directly (`127.0.0.1:8000`); security headers and CSP present; the page has no inline script, its assets load; SPA fallback works. Not checked in a real browser (React mount under the CSP): do it in step 5.
+- [x] Test suites green: backend 9, sandbox 1, shim 4, frontend 1. (The first frontend run timed out on a cold start; reruns pass in ~6 s.)
 - Note: `npm audit` reports 2 moderate findings in `postcss-selector-parser` (through `@tailwindcss/typography`, build time only); re-check before release.
+- Note: no HSTS header (the docs don't ask for one); decide before release.
 
 **Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.

@@ -25,8 +25,9 @@ Runs **all LLM-written code**: test solutions (`/python/run`), formula checks, M
 - Failing generated code is `200 {"ok": false, "error": …}`; HTTP errors mean the sandbox failed (X3).
 - No shared caches, no files kept after a request (X6, D8).
 - Manim is pinned to **0.22.1**; configure renders by CLI flags, never inside the scene (X4).
+- Python is **3.14**, the base image's; locked for another version, the image build fails (sandbox.md §8).
 - Scenes run with `python -I`; `lesson` is importable through a `.pth` file (sandbox.md §8).
 - Never give the sandbox a secret or a volume (compose: no `env_file`).
 
 ## Status
-Chassis only (implementation-plan step 1): Dockerfile, stub `GET /health`, `lesson` placeholder.
+Chassis only (implementation-plan step 1, tested in the container): Dockerfile, stub `GET /health`, `lesson` placeholder.

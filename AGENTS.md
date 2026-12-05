@@ -32,4 +32,4 @@ Each service folder has its own `AGENTS.md` (rules, commands, which doc sections
 - Generation settings per step (temperature or reasoning effort, output limits): the "Prompts" section of each pipeline doc.
 
 ## Status
-Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) is written and waiting for the user's review; next is step 2 (llm-shim) after sign-off. Nothing has been run or tested yet (joint testing after step 5).
+Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) is done and its joint test list was run (dev and production stacks start; results in the plan); waiting for the user's sign-off. Next: step 2 (llm-shim).
