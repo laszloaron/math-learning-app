@@ -10,7 +10,7 @@ Each service folder has its own `AGENTS.md` (rules, commands, which doc sections
 - `backend/` ([AGENTS.md](backend/AGENTS.md)): FastAPI, pipelines, background jobs, SQLite, accounts and API keys. The only service the browser talks to, and the only one that calls the LLM (through the `openai` SDK). The model catalog is `backend/config/models.toml`.
 - `sandbox/` ([AGENTS.md](sandbox/AGENTS.md)): runs all generated code (Manim scenes, numerical test solutions) with no internet access and no shared volume. Owns the `lesson` helper library.
 - `llm-shim/` ([AGENTS.md](llm-shim/AGENTS.md)): dev only, runs on the host. OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`) around the Claude Code CLI. No prompts or business logic here.
-- Root: `compose.yaml` (production), `compose.dev.yaml` (dev override), `.env.example`, `README.md` (how to run).
+- Root: `compose.yaml` (production), `compose.dev.yaml` (dev override), `compose.test.yaml` (sandbox tests in the real image), `.env.example`, `README.md` (how to run).
 
 ## Docs
 - `docs/implementation-plan.md`: the build order in 5 steps (chassis, llm-shim, sandbox, backend, frontend), each substep with its Spec sections, goal and "done when", plus the review gates. Rules: the docs are the spec; no LLM calls and no test runs during implementation (testing is done together with the user afterwards). Read it before starting any implementation work.
@@ -32,4 +32,4 @@ Each service folder has its own `AGENTS.md` (rules, commands, which doc sections
 - Generation settings per step (temperature or reasoning effort, output limits): the "Prompts" section of each pipeline doc.
 
 ## Status
-Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) is done and its joint test list was run (dev and production stacks start; results in the plan); waiting for the user's sign-off. Next: step 2 (llm-shim).
+Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) done and tested; step 2 (llm-shim) done and tested (joint test list in the plan); step 3 (sandbox) done and tested (joint test list in the plan), waiting for the user's look at the golden renders and sign-off. Next: step 4 (backend) after sign-off.

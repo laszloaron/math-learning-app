@@ -1,0 +1,37 @@
+{
+  "scene_index": 0,
+  "start_state": [],
+  "steps": [
+    {
+      "narration": "Let us look at the dot product on a small grid.",
+      "duration": 3,
+      "add": [
+        {"id": "title", "kind": "text", "content": "The dot product", "zone": "title", "placement": "centered", "color": "white", "size": "large"},
+        {"id": "axes", "kind": "axes", "content": "x from -1 to 4, y from -1 to 3, ticks every 1", "zone": "left", "placement": "centered", "color": "grey", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Write title and Create axes at the same time", "focus": "none"
+    },
+    {
+      "narration": "Here are two vectors, a in blue and b in orange.",
+      "duration": 4,
+      "add": [
+        {"id": "a", "kind": "vector", "content": "(3, 1) on axes", "zone": "left", "placement": "from the origin", "color": "blue", "size": "medium"},
+        {"id": "b", "kind": "vector", "content": "(1, 2) on axes", "zone": "left", "placement": "from the origin", "color": "orange", "size": "medium"},
+        {"id": "a_label", "kind": "text", "content": "a", "zone": "left", "placement": "right of the tip of a", "color": "blue", "size": "small"},
+        {"id": "b_label", "kind": "text", "content": "b", "zone": "left", "placement": "above the tip of b", "color": "orange", "size": "small"}
+      ],
+      "change": [], "remove": [],
+      "animation": "GrowArrow a and b, then FadeIn the labels", "focus": "none"
+    },
+    {
+      "narration": "Multiply matching parts and add them up: the result is five.",
+      "duration": 4,
+      "add": [
+        {"id": "formula", "kind": "formula", "content": "\\mathbf{a}\\cdot\\mathbf{b} = 3\\cdot 1 + 1\\cdot 2 = 5", "zone": "right", "placement": "centered", "color": "white", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Write formula", "focus": "Indicate the 5 in yellow"
+    }
+  ]
+}

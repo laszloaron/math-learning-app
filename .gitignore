@@ -25,3 +25,7 @@ backend/media/
 Thumbs.db
 .vscode/
 .idea/
+
+# sandbox: golden renders from compose.test.yaml; Manim's cache from local runs (Text SVGs, renders)
+sandbox/test-output/
+sandbox/media/

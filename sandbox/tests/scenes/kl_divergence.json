@@ -1,0 +1,37 @@
+{
+  "scene_index": 0,
+  "start_state": [],
+  "steps": [
+    {
+      "narration": "P in blue and Q in orange give different chances to a, b and c.",
+      "duration": 4,
+      "add": [
+        {"id": "formula", "kind": "formula", "content": "D_{KL}(P \\,\\|\\, Q) = \\sum_i p_i \\log \\frac{p_i}{q_i}", "zone": "title", "placement": "centered", "color": "white", "size": "medium"},
+        {"id": "p_bars", "kind": "shape", "content": "bars 0.6, 0.3, 0.1 labelled a, b, c", "zone": "left", "placement": "centered", "color": "blue", "size": "medium"},
+        {"id": "q_bars", "kind": "shape", "content": "bars 0.2, 0.5, 0.3 labelled a, b, c", "zone": "right", "placement": "centered", "color": "orange", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "FadeIn p_bars and q_bars, then Write formula", "focus": "none"
+    },
+    {
+      "narration": "Their KL divergence is about zero point four.",
+      "duration": 3,
+      "add": [
+        {"id": "kl", "kind": "axes", "content": "number line from 0 to 0.5, marker at 0.40", "zone": "bottom", "placement": "centered", "color": "yellow", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Create kl", "focus": "none"
+    },
+    {
+      "narration": "As Q moves closer to P, the divergence drops to almost zero.",
+      "duration": 4,
+      "add": [],
+      "change": [
+        {"id": "q_bars", "content": "bars 0.5, 0.35, 0.15", "zone": null, "placement": null, "color": null, "size": null},
+        {"id": "kl", "content": "number line from 0 to 0.5, marker at 0.02", "zone": null, "placement": null, "color": null, "size": null}
+      ],
+      "remove": [],
+      "animation": "Transform q_bars and move the kl marker at the same time", "focus": "kl"
+    }
+  ]
+}

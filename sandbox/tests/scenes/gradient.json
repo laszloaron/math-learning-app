@@ -1,0 +1,36 @@
+{
+  "scene_index": 0,
+  "start_state": [],
+  "steps": [
+    {
+      "narration": "Take the function f of x and y, x squared plus y squared.",
+      "duration": 4,
+      "add": [
+        {"id": "axes", "kind": "axes", "content": "x from -2 to 3, y from -2 to 3, ticks every 1", "zone": "left", "placement": "centered", "color": "grey", "size": "medium"},
+        {"id": "f_formula", "kind": "formula", "content": "f(x, y) = x^2 + y^2", "zone": "right", "placement": "top", "color": "white", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Create axes, then Write f_formula", "focus": "none"
+    },
+    {
+      "narration": "On this circle f has the same value everywhere.",
+      "duration": 4,
+      "add": [
+        {"id": "level", "kind": "shape", "content": "circle of radius sqrt 2 around the origin of axes", "zone": "left", "placement": "centered on the origin", "color": "grey", "size": "medium"},
+        {"id": "p", "kind": "point", "content": "(1, 1) on axes", "zone": "left", "placement": "on level", "color": "yellow", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Create level, then FadeIn p", "focus": "none"
+    },
+    {
+      "narration": "The gradient at the point is two x, two y and points straight uphill.",
+      "duration": 5,
+      "add": [
+        {"id": "grad", "kind": "vector", "content": "from (1, 1) to (2, 2) on axes", "zone": "left", "placement": "starts at p", "color": "red", "size": "medium"},
+        {"id": "grad_formula", "kind": "formula", "content": "\\nabla f = (2x,\\ 2y)", "zone": "right", "placement": "bottom", "color": "red", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "GrowArrow grad, then Write grad_formula", "focus": "none"
+    }
+  ]
+}

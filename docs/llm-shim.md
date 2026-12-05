@@ -99,18 +99,24 @@ claude -p --output-format json --model <alias>
        [--effort <level>]
        [--json-schema <schema JSON>]
    stdin  ← user text or transcript (UTF-8)
-   cwd    = <tmp>   (new empty directory per call, deleted afterwards)
+   cwd    = <tmp>/work   (new empty directory per call; system.txt sits beside it; all deleted afterwards)
    env    = os.environ minus ANTHROPIC_API_KEY (S7)
 ```
 
 1. Acquire the concurrency semaphore (S9). Wait at most `SHIM_QUEUE_TIMEOUT_S` (default 120); if it runs out → `429 rate_limit_exceeded` ("the shim is busy"), which the backend retries with backoff.
 2. Create the temp dir, write `system.txt`, start the process with `asyncio.create_subprocess_exec` (never a shell), with its own process group (`CREATE_NEW_PROCESS_GROUP` on Windows, `start_new_session` elsewhere).
 3. Write stdin, close it, wait for exit with `SHIM_TIMEOUT_S` (default 300; V3/V4 code calls are the slowest).
-4. **Cancellation:** if the backend drops the request (job cancelled, architecture.md §5) or the timeout fires, kill the process **tree** (`taskkill /T /F /PID` on Windows, `killpg` elsewhere). The endpoint watches `request.is_disconnected()` while waiting, because FastAPI doesn't cancel a handler when the client goes away.
+4. **Cancellation:** if the backend drops the request (job cancelled, architecture.md §5) or the timeout fires, kill the process **tree** (`taskkill /T /F /PID` on Windows, `killpg` elsewhere). The endpoint watches `request.is_disconnected()` while waiting (every 0.5 s, also while queued), because FastAPI doesn't cancel a handler when the client goes away; it then answers `499`, which nobody reads.
 5. Parse stdout as one JSON object. Not JSON (e.g. the CLI printed a login prompt) → error (§5).
 6. Delete the temp dir in a `finally`.
 
 The `--json-schema` value is the only large argument left on the command line. Refuse a schema over 24 000 characters with `400`; the largest pipeline schema is a few KB.
+
+**Implementation notes** (decided while building, 2026-12-05):
+- With no `system` message the system prompt file is empty, so Claude Code's own prompt is still replaced (S3).
+- A `reasoning_effort` value outside the four of §3 is a `400` naming the field, like the other unsupported values.
+- A foreign `Host` is a `403`, like an `Origin` header. The protection runs before routing, so an unknown path without the key is `401`, not `404`. FastAPI's docs and OpenAPI routes are off.
+- Asyncio subprocesses need the Proactor event loop on Windows; uvicorn uses it unless `--reload` is on, so `uv run shim` never reloads.
 
 ## 5. Error mapping
 
@@ -196,6 +202,8 @@ llm-shim/
 | **SDK compatibility** | the real `openai.AsyncOpenAI(base_url=…)` against the app (in-process ASGI transport) + fake CLI: `chat.completions.create` with and without `response_format`; each error status raises the expected SDK exception (`AuthenticationError`, `RateLimitError`, …) | always |
 | Protection | requests without key, with `Origin`, with a foreign `Host` are refused | always |
 | **CLI contract** | the real CLI, one call with `--json-schema` on `haiku`: asserts the fields the shim reads exist with the right types (`type == "result"`, `subtype`, `is_error`, `result`, `structured_output`, `usage.input_tokens`, `usage.output_tokens`, `usage.cache_creation_input_tokens`, `usage.cache_read_input_tokens`, `modelUsage`, `api_error_status`) | by hand, after every CLI update (`uv run pytest -m contract`) |
+
+Test tooling: `tests/fake_claude.py` is started as `python fake_claude.py` (the runner takes the command as a list), scripted through `FAKE_CLAUDE_SCRIPT` and recording what it received in `FAKE_CLAUDE_RECORD`. `psutil` checks that killed processes are gone. openai 3.x uses `httpx2`, so the SDK test uses `httpx2.ASGITransport`.
 
 Observed with CLI 2.1.337 (2026-12-05): a schema call took `num_turns: 2` and `stop_reason: "tool_use"`. The CLI implements `--json-schema` as an internal tool call, so the contract test must not assert one turn. The usage-limit and logged-out error shapes couldn't be produced on demand; record them in the contract test's fixtures the first time they happen.
 

@@ -1,0 +1,25 @@
+# The sandbox test suite inside the real sandbox image, with the production isolation settings
+# (docs/sandbox.md §9): same network (internal, no internet), read-only root, tmpfs /tmp, no
+# capabilities, the same CPU/memory/pids limits. Only for local testing, never deployed.
+#
+#   docker compose -f compose.yaml -f compose.test.yaml run --rm sandbox-test
+#   docker compose -f compose.yaml -f compose.test.yaml run --rm sandbox-test python -m pytest -p no:cacheprovider -m "not render"
+#
+# The golden renders are written to sandbox/test-output/ for a human look.
+services:
+  sandbox-test:
+    extends:
+      file: compose.yaml
+      service: sandbox
+    build:
+      context: ./sandbox
+      target: test
+    environment:
+      SANDBOX_CONTAINER_TEST: "1"
+      SANDBOX_KEEP_RENDERS: /out
+    volumes:
+      - ./sandbox/test-output:/out   # test container only; the real sandbox has no volume
+    restart: "no"
+    healthcheck:
+      disable: true
+    profiles: ["test"]

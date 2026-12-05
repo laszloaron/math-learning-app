@@ -189,6 +189,7 @@ class LessonScene(Scene):   # base class of every generated scene
     def reg(self, id: str, mob: Mobject) -> Mobject   # register under its storyboard id
     def get(self, id: str) -> Mobject
     def unreg(self, id: str) -> Mobject               # unregister; returns it for the exit animation
+    def unreg_all(self) -> list[Mobject]              # unregister all, e.g. FadeOut(*self.unreg_all())
     def replace(self, id: str, new: Mobject, anim=ReplacementTransform, **kw) -> Animation
                                                       # anim(old, new), and id now points to new
     def step(self, k: int) -> ContextManager          # wraps the animations of step k
@@ -196,20 +197,24 @@ class LessonScene(Scene):   # base class of every generated scene
 def place(mob, zone: str, align: str = "center") -> Mobject   # fit into a zone and position it
 COLORS: dict[str, ManimColor]   # blue, orange, green, red, purple, yellow, grey, white
 SIZES: dict[str, float]         # font sizes: small, medium, large
-# components: TitleCard, VectorOnAxes, MatrixTransform, FormulaReveal, HighlightTerm, ...
+# components: TitleCard, VectorOnAxes, MatrixTransform, FormulaReveal, HighlightTerm,
+#             ProbabilityBars, NumberLineValue (sandbox.md §7.4)
 ```
+
+As built, the exact text the V3/V4 prompts get as `{{helper_api}}` comes from `GET /lesson/api` (sandbox.md §7.5).
 
 - **Zones:** `title` (top strip), `main` (centre), `left` / `right` (the halves of `main`), `bottom` (strip above the subtitles). Below them is the subtitle strip, which only the helper may draw in.
 - **Storyboard data:** the sandbox writes the storyboard JSON next to the scene file (`sandbox.md` §6.1), and `LessonScene` loads it. This is how `step(k)` knows each step's narration, duration and expected objects without the LLM copying them.
-- **What `with self.step(k):` does:**
-  - Before the step: checks that steps run in order.
+- **What `with self.step(k):` does** (as built, sandbox.md §7.3):
+  - Before the step: checks that steps run in order (before step 0 also the start state), then shows the step's narration as a subtitle for the whole step and adds a subcaption. *(Changed from "after the step": the narration must be on screen while its animation plays.)*
   - After the step:
-    1. waits until the step's duration has passed;
-    2. shows the narration as a subtitle and adds a subcaption;
-    3. records the step-end time (the V5 frames are cut from the final video at these times afterwards, not grabbed from the renderer: 0.22's render `Manager` makes renderer internals unreliable, and cutting from the file checks what the learner gets);
-    4. checks that the registered ids match the computed state, and that every registered object is actually on screen (after a `ReplacementTransform` without `self.replace`, the id would point to a removed object);
-    5. checks that nothing leaves the safe area or enters the subtitle strip, and that no two texts or formulas overlap;
-    6. checks that the animations didn't run longer than the duration (0.25 s tolerance).
+    1. checks that the animations didn't run longer than the duration (0.25 s tolerance);
+    2. checks that the registered ids match the computed state, and that every registered object is actually on screen (after a `ReplacementTransform` without `self.replace`, the id would point to a removed object);
+    3. checks that nothing leaves the safe area or enters the subtitle strip (a `number_plane` may), and that no two texts or formulas overlap;
+    4. checks that the subtitle is still there (animating `self.mobjects` as a whole would remove it);
+    5. waits until the step's planned end, removes the subtitle;
+    6. records the step-end time (the V5 frames would be cut from the final video at these times afterwards, not grabbed from the renderer: 0.22's render `Manager` makes renderer internals unreliable, and cutting from the file checks what the learner gets).
+  - `self.play()` outside a step is an error: every animation belongs to a step.
 - **Errors:** the first failing step stops the render and produces a structured error report with the step index and the storyboard ids, so the fix prompt can name the exact object.
 
 ### V1 – Plan
@@ -458,6 +463,7 @@ One Python code block and nothing else.
    - To turn an object into a new one under the same id, use self.play(self.replace(id, new_mobject)) (a ReplacementTransform that also re-registers the id). Never ReplacementTransform a registered object directly.
    - The run_times of a step's animations must add up to at most the step's duration. Do not call self.wait() to fill time: self.step pads automatically.
    - Never draw subtitles or narration: self.step does that.
+   - To clear the screen, animate the registered objects out (e.g. FadeOut(*self.unreg_all())), never self.mobjects: it contains the subtitle.
 3. Nothing after the last step.
 
 After every step, the lesson library checks that the registered objects match the storyboard, that nothing leaves the safe area or enters the subtitle band, that texts and formulas do not overlap, and that the timing fits. Breaking any of these fails the render.

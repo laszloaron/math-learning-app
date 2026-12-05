@@ -1,6 +1,6 @@
 # Implementation plan
 
-> **Status:** step 1 done 2026-12-05: written, static checks clean, and its joint test list run (results under "Joint test list"); waiting for the user's sign-off. Steps 2–5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
+> **Status:** step 1 done and tested 2026-12-05. Step 2 (llm-shim) done 2026-12-05: written and its joint test list run (all passed). Step 3 (sandbox) done 2026-12-05: written and its joint test list run (all passed after fixes; the human look at the golden renders is open); waiting for the user's sign-off. Steps 4–5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
 
 ## Order and why
 
@@ -93,36 +93,36 @@ Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM 
 
 **Detailed plan:** [llm-shim.md](llm-shim.md), whole doc; its build order is §9, which the substeps below follow. Context: [architecture.md](architecture.md) §3, D6.
 
-### 2.1 CLI runner and output parsing
+### [x] 2.1 CLI runner and output parsing
 - **Spec:** [llm-shim.md](llm-shim.md) §2 (S1–S4, S7, S9), §4, §8 (pinned fields, contract test).
 - **Goal:** one CLI call is started safely and its JSON output is parsed into a typed `CliResult`.
 - **Tasks:** `cli.py` (flags of llm-shim.md §4, temp cwd, stdin, env without `ANTHROPIC_API_KEY`, process group, timeout, tree kill, native-executable check), `cli_output.py`, `fake_claude.py`, `test_cli.py`, `test_contract.py` (`-m contract`; **written, not run**: it calls the real CLI).
 - **Done when:** written; static checks clean.
 
-### 2.2 API happy path
+### [x] 2.2 API happy path
 - **Spec:** [llm-shim.md](llm-shim.md) §3 (request fields, prompt mapping, response mapping), S5, S6.
 - **Goal:** `POST /v1/chat/completions` (plain + `json_schema`), `GET /v1/models`, `GET /health` as in llm-shim.md §3.
 - **Tasks:** `schemas.py`, `transcript.py` (single message and history transcript with escaping), endpoints, concurrency semaphore with queue timeout; `test_transcript.py`, `test_api.py`.
 - **Done when:** written; static checks clean.
 
-### 2.3 Error mapping
+### [x] 2.3 Error mapping
 - **Spec:** [llm-shim.md](llm-shim.md) §5, S8; [architecture.md](architecture.md) §5 (LLM status table).
 - **Goal:** every row of llm-shim.md §5 maps to the documented status and body.
 - **Tasks:** `errors.py`; one `fake_claude` test per row in `test_errors.py`.
 - **Done when:** written; static checks clean.
 
-### 2.4 Protection and startup checks
+### [x] 2.4 Protection and startup checks
 - **Spec:** [llm-shim.md](llm-shim.md) §6, §7 (startup checks).
 - **Goal:** only the backend can spend the subscription.
 - **Tasks:** middleware (bearer key, `Origin`, `Host`), startup checks; their tests.
 - **Done when:** written; static checks clean.
 
-### 2.5 SDK compatibility test
+### [x] 2.5 SDK compatibility test
 - **Spec:** [llm-shim.md](llm-shim.md) §8 (SDK compatibility row).
 - **Goal:** a test that drives the shim with the real `openai.AsyncOpenAI` (in-process ASGI + fake CLI) for both output modes and every error class.
 - **Done when:** written; static checks clean.
 
-### 2.6 Review gate – Step 2
+### [x] 2.6 Review gate – Step 2
 - Read-through: every row of llm-shim.md §3, §5, §6 and §8 has code and a test.
 - **Added to the joint test list:** the shim test suite; the contract test against the real CLI (with the user logged in); one structured call from inside the backend container through `host.docker.internal:8001`.
 
@@ -134,46 +134,47 @@ Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM 
 
 **Detailed plan:** [sandbox.md](sandbox.md), whole doc; its build order is §11, which the substeps below follow. The `lesson` contract and the error vocabulary come from [video-pipeline.md](video-pipeline.md) ("Helper library contract", V4); `solution_code` from [test-pipeline.md](test-pipeline.md) §8.2. Manim help: `.claude/skills/manim/` (Manim CE 0.22).
 
-### 3.1 Process runner and isolation (the boundary first)
+### [x] 3.1 Process runner and isolation (the boundary first)
 - **Spec:** [sandbox.md](sandbox.md) §2 (X1, X2, X8), §8 (container, residual risks), §9 (`procs` and isolation test rows); [architecture.md](architecture.md) §4.
 - **Goal:** child processes with limits, timeouts, disconnect handling and output caps; the isolation tests.
 - **Tasks:** `procs.py`, queues per kind (X8), `/health` with queue lengths; `procs` tests and the in-container isolation tests.
 - **Done when:** written; static checks clean.
 
-### 3.2 `/python/run`
+### [x] 3.2 `/python/run`
 - **Spec:** [sandbox.md](sandbox.md) §3 (`/python/run`), §4; [test-pipeline.md](test-pipeline.md) §8.2.
 - **Goal:** `solution_code` returns a scalar or a typed error.
 - **Tasks:** `static_checks.py` (Python part), `python_runner.py` + child runner; a test per `error.kind`, coercion cases, "printed fake result is ignored".
 - **Done when:** written; static checks clean.
 
-### 3.3 `lesson` core
+### [x] 3.3 `lesson` core
 - **Spec:** [sandbox.md](sandbox.md) §7.1–§7.3; [video-pipeline.md](video-pipeline.md) "Helper library contract" and V2 (zones, colors, object kinds).
 - **Goal:** the helper contract: `LessonScene` with `reg/get/unreg/replace/step`, the state/timing/layout checks, zones and `place`, subtitles and subcaptions.
 - **Tasks:** `theme.py`, `layout.py`, `storyboard.py`, `scene.py`, `checks.py`, `subtitles.py`; unit tests of the checks without rendering; 2 hand-written golden scenes.
 - **Done when:** written; static checks clean.
 
-### 3.4 Render and LaTeX endpoints
+### [x] 3.4 Render and LaTeX endpoints
 - **Spec:** [sandbox.md](sandbox.md) §2 (X3–X7), §3 (`/manim/*`), §5, §6; [video-pipeline.md](video-pipeline.md) V4 (error report examples).
 - **Goal:** `/manim/render-scene` and `/manim/render-latex` with error reports in the V4 vocabulary.
 - **Tasks:** `static_checks.py` (scene part), `manim_runner.py` (CLI call, `report.json`, traceback trimming), `latex.py` (TeX restrictions), `media.py` (artifact verification). Step-end frames for V5 are **not** built (V5 is not in v1); `step_end_times` are returned. Failure fixtures per error kind.
 - **Done when:** written; static checks clean.
 
-### 3.5 Components and `/lesson/api`
+### [x] 3.5 Components and `/lesson/api`
 - **Spec:** [sandbox.md](sandbox.md) §7.4, §7.5, §3 (`/lesson/api`); [video-pipeline.md](video-pipeline.md) "Prompts → Storage" (`lesson_version`).
 - **Goal:** the components needed by the six spec topics (dot product, gradient, eigenvectors, SVD, softmax, KL divergence), documented for `{{helper_api}}`.
 - **Tasks:** `components/`, `api_doc.py`, `/lesson/api`; a zone test per component; one golden scene per spec topic.
 - **Done when:** written; static checks clean.
 
-### 3.6 `/video/assemble`
+### [x] 3.6 `/video/assemble`
 - **Spec:** [sandbox.md](sandbox.md) §3 (`/video/assemble`), §9 ("Assembly detail").
 - **Goal:** scenes joined without re-encoding, subtitles shifted by measured durations.
 - **Tasks:** `assemble.py`, endpoint, a test joining 3 golden scenes.
 - **Done when:** written; static checks clean.
 
-### 3.7 Review gate – Step 3
+### [x] 3.7 Review gate – Step 3
 - Read-through: every endpoint, error kind and limit of sandbox.md §3–§8 is implemented; the `lesson` API matches the V3 prompt of video-pipeline.md.
 - `{{helper_api}}` text read by the user: is it enough for an LLM to write a scene?
 - **Added to the joint test list:** the sandbox test suite in the real container; isolation tests with the compose limits; golden renders looked at by a human; draft/final render times on 2-vCPU limits (confirm the render concurrency default).
+- *Done 2026-12-05:* read-through against sandbox.md §3–§8 and the helper contract; the decisions taken while implementing are in sandbox.md §13 (and video-pipeline.md's contract now says the subtitle shows *during* its step). Static checks clean. The `{{helper_api}}` text was generated (import only) for the user to read.
 
 ---
 
@@ -317,5 +318,30 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
 - [x] Test suites green: backend 9, sandbox 1, shim 4, frontend 1. (The first frontend run timed out on a cold start; reruns pass in ~6 s.)
 - Note: `npm audit` reports 2 moderate findings in `postcss-selector-parser` (through `@tailwindcss/typography`, build time only); re-check before release.
 - Note: no HSTS header (the docs don't ask for one); decide before release.
+
+**Step 2 – llm-shim** (run 2026-12-05, Windows, Claude CLI 2.1.337; all passed, no code changes needed)
+- [x] `cd llm-shim && uv run pytest`: 116 passed in ~24 s (fake CLI), including the process-tree kill on timeout, cancel and disconnect.
+- [x] Static checks clean (ruff, format, pyright).
+- [x] `uv run pytest -m contract`: passed with one real `haiku` call; the pinned fields (incl. `api_error_status` on success) are as documented.
+- [x] `uv run shim` starts and logs `Claude CLI 2.1.337 at C:\Users\Dell\.local\bin\claude.EXE`; refuses a `.cmd` CLI, a missing CLI path and a short key with a clear message. `/health` works with the key; no key → `401`, an `Origin` header → `403`.
+- [x] From the backend container through `host.docker.internal:8001` with the real `openai` SDK (`max_retries=0`): `models.list`, a plain call (3.8 s, model `claude-haiku-5-5`, usage filled), a structured call (2.3 s, valid JSON), a 3-turn history (correct answer), an unknown model → `NotFoundError model_not_found`.
+- [x] `/health` showed `in_flight: 1` during a call; the client giving up after 6 s left no CLI process (logged as `499 client_disconnected`). The log holds no prompt or answer text.
+- [ ] Still open, when they first happen for real: the usage-limit and logged-out answers. Save their JSON as fixtures and adjust `errors.USAGE_LIMIT_PATTERN` / `LOGIN_PATTERN` (stand-ins now).
+
+**Step 3 – sandbox** (run 2026-12-05, Docker Desktop on Windows; all items pass after the fixes below; the human look at the renders is the user's)
+- [x] `cd sandbox && uv run pytest` on the host: 120 passed, 75 skipped (`linux`/`render`/`container`). *Found:* a test expected the wrong part of a dunder error (`().__class__.__subclasses__()` reports the outer `__subclasses__` first) → test fixed.
+- [x] `docker compose -f compose.yaml -f compose.test.yaml run --rm sandbox-test`: **195 passed** (procs, `/python/run`, LaTeX, the six golden scenes at draft and final, every failure fixture, assembly of 3 scenes, isolation). *Found:*
+  - The image installed the service's dependencies with plain `pip`, which is the **system** Python's; Manim lives in the venv `/opt/venv`, so the service ran outside it (step 1's stub hid this) → `python -m pip` and `python -m uvicorn` (Dockerfile, sandbox.md §8).
+  - `Text` built in the test process caches SVGs under `./media`, and the test stage's working directory is read-only → the tests point Manim's `media_dir` at a temp dir (`conftest.py`). The service is not affected (its children run in their run dirs).
+  - Four golden scenes failed "registered but not on screen": animating a part of a registered group (`bars.set_values()`, `eq.reveal()`) makes Manim's `Scene.add` split the group into its parts → "on screen" now means the mobject or all its leaf parts (sandbox.md §7.3, §13; tests added).
+  - LaTeX errors lost the name of the undefined sequence, and `l.N` inside `align*` always points at its end → the name comes from the error's top context line, the line from the formula line using it; other errors carry no line (sandbox.md §5, §13; the unit test now uses a real log).
+  - `\write18` compiles (TeX only logs it); the test wrongly required a failure → it now checks that the command didn't run. `\input{/etc/passwd}` fails as designed ("Not reading from /etc/passwd (openin_any = p)").
+  - `\frac{1}{2` is `ok`: Manim's `MathTex` closes unbalanced braces itself, so it renders in a scene too → test changed to `x^2^3` ("Double superscript").
+- [x] Memory limits (peak virtual memory, which `RLIMIT_AS` limits): final renders 1.12–1.14 GB and drafts 0.94–1.01 GB of 2 GB; LaTeX passes under 2 GB; `/python/run` with NumPy + SymPy (integral + 300×300 SVD) 184 MB of 512 MB. Without `OPENBLAS_NUM_THREADS=1` (already in `procs.base_env`) the same run takes 465 MB, because OpenBLAS reserves memory per host core: keep that variable.
+- [x] Render times with the compose limits (1.5 CPUs, one at a time), for 11–13 s scenes: draft 5.8–7.6 s, final 12.1–14.5 s (about 1.1 s per second of video at final). A 30 s scene stays far under the 120 s / 300 s timeouts; `RENDER_CONCURRENCY=1` confirmed for 1.5 CPUs.
+- [x] In the stack (`docker compose up sandbox`): `/health` lists the 4 queues with `manim_version` 0.22.1; `/lesson/api` returns the API text (9.3k characters, `lesson_version` `0.1.0+1b5b2c94`). During a final render (16 s through the service) `/health` answered (`render: running 1`) and the container stayed `healthy`.
+- [x] Disconnect: the client gave up after 4 s of a ~16 s render; the `manim render` child seen at 3 s was gone right after, and `/tmp` was empty (run dir removed).
+- [ ] **For the user:** look at the golden renders in `sandbox/test-output/` (`*-draft.mp4`, `*-final.mp4`, `.srt`; frame grids in `frames/`). A first look at the frames: subtitles readable on their backdrop and matching the picture, Inter font, nothing clipped, transformed grids stop at the subtitle backdrop. To judge: formulas (`MathTex`, size medium = 36) look smaller than `Text` of the same size; if that is unwanted, raise the formula sizes in `lesson/theme.py`.
+- Note: `starlette.testclient` warns that `httpx` is deprecated in favour of `httpx2` (test-only; the shim already uses `httpx2`). Harmless now; switch when a dependency update is due.
 
 **Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.

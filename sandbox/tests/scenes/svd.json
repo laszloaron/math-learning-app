@@ -1,0 +1,35 @@
+{
+  "scene_index": 0,
+  "start_state": [],
+  "steps": [
+    {
+      "narration": "Start with the unit circle on a grid.",
+      "duration": 4,
+      "add": [
+        {"id": "plane", "kind": "number_plane", "content": "x from -4 to 4, y from -3 to 3, ticks every 1", "zone": "main", "placement": "centered", "color": "blue", "size": "medium"},
+        {"id": "circle", "kind": "shape", "content": "unit circle around the origin of plane", "zone": "main", "placement": "centered on the origin", "color": "yellow", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Create plane, then Create circle", "focus": "none"
+    },
+    {
+      "narration": "Any matrix turns the circle into an ellipse.",
+      "duration": 4,
+      "add": [],
+      "change": [
+        {"id": "circle", "content": "the ellipse A maps the unit circle to", "zone": null, "placement": null, "color": null, "size": null}
+      ],
+      "remove": [],
+      "animation": "ApplyMatrix [[2, 1], [0, 1]] to plane and circle", "focus": "circle"
+    },
+    {
+      "narration": "The SVD splits it into a rotation, a stretch, and a rotation.",
+      "duration": 4,
+      "add": [
+        {"id": "svd", "kind": "formula", "content": "A = U \\Sigma V^T", "zone": "title", "placement": "centered", "color": "white", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Write svd", "focus": "Sigma turns orange"
+    }
+  ]
+}

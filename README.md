@@ -6,7 +6,7 @@ Learn the math behind machine learning: pick a topic and get a written explanati
 - **Your own API key:** you add your own OpenAI API key in the settings, and every generation is paid from your account. Use a separate key with a spending limit.
 - **You choose the models:** each generation panel has a model dropdown.
 
-**Status:** chassis built and its stack tested locally (step 1 of [docs/implementation-plan.md](docs/implementation-plan.md)); the services only have stub health endpoints.
+**Status:** steps 1–3 of [docs/implementation-plan.md](docs/implementation-plan.md) done and tested (chassis, llm-shim, sandbox). The backend and frontend are still chassis only.
 
 ## Layout
 
@@ -36,4 +36,5 @@ On the VPS: `cp .env.example .env`, set `SITE_ADDRESS` and `APP_ENCRYPTION_KEY`,
 ## Checks
 
 - Python services (`backend/`, `sandbox/`, `llm-shim/`): `uv sync`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright`, `uv run pytest`.
+- Sandbox, whole suite in its real image (renders, isolation): `docker compose -f compose.yaml -f compose.test.yaml run --rm sandbox-test`.
 - Frontend: `npm run lint`, `npm test`.

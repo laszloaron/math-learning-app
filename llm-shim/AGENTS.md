@@ -29,4 +29,4 @@ A small FastAPI app on the developer's machine that **looks like the OpenAI Chat
 - Never run the real CLI in automated tests.
 
 ## Status
-Chassis only (implementation-plan step 1): settings with key validation, `uv run shim` starts an empty app; module stubs.
+Implemented and tested (implementation-plan step 2; suite, contract test and real calls from the backend container pass). Tests drive `tests/fake_claude.py` via `FAKE_CLAUDE_SCRIPT`; see llm-shim.md §4 "Implementation notes" and §8.

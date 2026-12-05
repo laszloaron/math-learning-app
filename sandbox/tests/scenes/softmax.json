@@ -1,0 +1,35 @@
+{
+  "scene_index": 0,
+  "start_state": [],
+  "steps": [
+    {
+      "narration": "Three classes start out equally likely.",
+      "duration": 3,
+      "add": [
+        {"id": "title", "kind": "text", "content": "Softmax", "zone": "title", "placement": "centered", "color": "white", "size": "large"},
+        {"id": "bars", "kind": "shape", "content": "bars 0.33, 0.33, 0.33 labelled cat, dog, fox", "zone": "left", "placement": "centered", "color": "blue", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Write title, FadeIn bars", "focus": "none"
+    },
+    {
+      "narration": "Softmax turns scores into probabilities that add up to one.",
+      "duration": 4,
+      "add": [
+        {"id": "formula", "kind": "formula", "content": "\\mathrm{softmax}(z)_i = \\frac{e^{z_i}}{\\sum_j e^{z_j}}", "zone": "right", "placement": "centered", "color": "white", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Write formula", "focus": "none"
+    },
+    {
+      "narration": "With scores two, one and a tenth, dog and fox lose to cat.",
+      "duration": 4,
+      "add": [],
+      "change": [
+        {"id": "bars", "content": "bars 0.66, 0.24, 0.10", "zone": null, "placement": null, "color": null, "size": null}
+      ],
+      "remove": [],
+      "animation": "Transform bars to the new heights", "focus": "bars"
+    }
+  ]
+}

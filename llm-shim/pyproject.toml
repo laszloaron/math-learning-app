@@ -21,6 +21,7 @@ dev = [
     "openai>=1.55",   # SDK compatibility test (llm-shim.md §8)
     "ruff>=0.8",
     "pyright>=1.1.390",
+    "psutil>=7.2.2",
 ]
 
 [build-system]
@@ -52,3 +53,7 @@ pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
+
+[tool.ruff.lint.per-file-ignores]
+# Blocking file reads of the fake CLI's record are fine in tests.
+"tests/**" = ["ASYNC240"]

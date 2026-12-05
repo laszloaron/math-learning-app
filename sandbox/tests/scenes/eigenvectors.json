@@ -1,0 +1,37 @@
+{
+  "scene_index": 0,
+  "start_state": [],
+  "steps": [
+    {
+      "narration": "A grid with two vectors, the orange one along the diagonal.",
+      "duration": 4,
+      "add": [
+        {"id": "plane", "kind": "number_plane", "content": "x from -4 to 4, y from -3 to 3, ticks every 1", "zone": "main", "placement": "centered", "color": "blue", "size": "medium"},
+        {"id": "v", "kind": "vector", "content": "(1, 1) on plane", "zone": "main", "placement": "from the origin", "color": "orange", "size": "medium"},
+        {"id": "w", "kind": "vector", "content": "(1, 0) on plane", "zone": "main", "placement": "from the origin", "color": "blue", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Create plane, then GrowArrow v and w", "focus": "none"
+    },
+    {
+      "narration": "The matrix moves the blue vector off its line, but the orange one only stretches.",
+      "duration": 4,
+      "add": [],
+      "change": [
+        {"id": "v", "content": "(3, 3) on plane", "zone": null, "placement": null, "color": null, "size": null},
+        {"id": "w", "content": "(2, 1) on plane", "zone": null, "placement": null, "color": null, "size": null}
+      ],
+      "remove": [],
+      "animation": "ApplyMatrix [[2, 1], [1, 2]] to plane, v and w", "focus": "v"
+    },
+    {
+      "narration": "That makes v an eigenvector with eigenvalue three.",
+      "duration": 4,
+      "add": [
+        {"id": "eq", "kind": "formula", "content": "A\\mathbf{v} = 3\\mathbf{v}", "zone": "title", "placement": "centered", "color": "white", "size": "medium"}
+      ],
+      "change": [], "remove": [],
+      "animation": "Reveal eq part by part", "focus": "Indicate the 3"
+    }
+  ]
+}

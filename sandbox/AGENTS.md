@@ -12,12 +12,14 @@ Runs **all LLM-written code**: test solutions (`/python/run`), formula checks, M
 | Scene render, error reports | sandbox.md §6; video-pipeline.md V4 |
 | `lesson` library | sandbox.md §7; video-pipeline.md "Helper library contract" |
 | Container settings | sandbox.md §8 |
+| What the implementation decided | sandbox.md §13 |
 | Manim API (0.22.x) | `.claude/skills/manim/` |
 
 ## Commands
 - `uv sync` (also installs Manim locally, group `image`, for type checking)
-- `uv run ruff check . && uv run ruff format --check . && uv run pyright` · `uv run pytest`
-- After changing dependencies: `uv lock && uv export --no-dev --no-group image --no-emit-project -o requirements.lock`
+- `uv run ruff check . && uv run ruff format --check . && uv run pyright` · `uv run pytest` (fast tests only on Windows/macOS)
+- Whole suite in the real image (markers `linux`, `render`, `container`): `docker compose -f compose.yaml -f compose.test.yaml run --rm sandbox-test` (from the repo root)
+- After changing dependencies: `uv lock && uv export --no-dev --no-group image --no-emit-project -o requirements.lock && uv export --only-group test --no-emit-project -o requirements-test.lock`
 
 ## Hard rules
 - **The container is the security boundary**, not code checks; AST checks only give clear errors (X1).
@@ -28,6 +30,7 @@ Runs **all LLM-written code**: test solutions (`/python/run`), formula checks, M
 - Python is **3.14**, the base image's; locked for another version, the image build fails (sandbox.md §8).
 - Scenes run with `python -I`; `lesson` is importable through a `.pth` file (sandbox.md §8).
 - Never give the sandbox a secret or a volume (compose: no `env_file`).
+- `lesson` changes change `lesson_version` (the hash of `{{helper_api}}`); keep docstrings prompt-ready, and keep `tests/scenes/` (golden scenes, written like generated code) passing.
 
 ## Status
-Chassis only (implementation-plan step 1, tested in the container): Dockerfile, stub `GET /health`, `lesson` placeholder.
+Implementation-plan step 3 done and tested in the real image (195 tests pass; results in the plan's step 3 joint test list). Renders kept by the test container land in `sandbox/test-output/` (git-ignored).
