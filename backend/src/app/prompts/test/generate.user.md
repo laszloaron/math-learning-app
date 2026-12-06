@@ -1,0 +1,10 @@
+<topic_title>{{topic_title}}</topic_title>
+<detail_level>{{detail_level}}</detail_level>
+<explanation>
+{{explanation_markdown}}
+</explanation>
+<question_counts>{{question_counts}}</question_counts>
+<earlier_questions>
+{{earlier_questions}}
+</earlier_questions>
+<learner_prompt>{{learner_prompt}}</learner_prompt>

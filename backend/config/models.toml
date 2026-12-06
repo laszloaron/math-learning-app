@@ -15,7 +15,7 @@
 #   reasoning_effort    accepts `reasoning_effort`
 #   reasoning_allowance extra output tokens added to the limit for reasoning models
 #                       (explanation-pipeline.md §9)
-#   recommended_for     panels where the model is known to work well: topic | video | test | chat
+#   recommended_for     panels where the model is known to work well: explanation | video | test | chat
 #   input_price, output_price
 #                       USD per million tokens. Leave a price out when it is unknown: the
 #                       call's cost_usd is then null (backend.md §3.8). Never guess a price.

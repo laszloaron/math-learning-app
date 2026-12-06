@@ -214,7 +214,7 @@ Thin wrappers that set the styling once. Radix supplies behaviour and accessibil
 
 | Component | Does | Why shared |
 |---|---|---|
-| `MathMarkdown` | All LLM text: `react-markdown` + `remark-gfm` + `remark-math` + `rehype-katex`. Raw HTML off (`skipHtml`), **`img` disallowed** (an LLM-written image URL would make the browser contact an outside server), links get `target=_blank rel="noopener noreferrer"`, KaTeX `throwOnError: false`, `trust: false`. Memoised on the text. `variant: article \| chat \| compact` picks the `prose` size. | architecture.md §7: one renderer, so the XSS rules are in one place. Used by explanation, questions, results, chat. |
+| `MathMarkdown` | All LLM text: `react-markdown` + `remark-gfm` + `remark-math` + `rehype-katex`. Raw HTML off (`skipHtml`), **`img` disallowed** (an LLM-written image URL would make the browser contact an outside server), links get `target=_blank rel="noopener noreferrer"`, KaTeX `throwOnError: false`, `trust: false`; **KaTeX pinned to 0.19.1**, the version the backend checks every formula with (`backend/src/app/pipelines/explanation/katex/VERSION`), so a formula that passed the check renders the same here. Memoised on the text. `variant: article \| chat \| compact` picks the `prose` size. | architecture.md §7: one renderer, so the XSS rules are in one place. Used by explanation, questions, results, chat. |
 | `PromptField` | The optional free-text prompt with max length and counter (4 000, backend.md §6.7). | Same field in topic, video and test configs. |
 | `AsyncState` | Renders by status: `generating` → spinner + text; `failed` → error message + *Retry* (gated); `ready` → children. | The same generate/fail/retry pattern for topic (US-38), video (US-24), test generation and evaluation. |
 | `GenerationsMenu` | Popover with a list of rows (label, state badge, action) and a *Generate new* footer; shows the busy state on its trigger. | The Video menu (US-22) and Test menu (US-25) have the same shape. |
@@ -223,7 +223,7 @@ Thin wrappers that set the styling once. Radix supplies behaviour and accessibil
 
 ### 6.3 Feature components
 
-**`llm/`**: `LlmStatusIndicator` (dot + label in the top bar; a click opens a popover with the hint and a *Check again* button, architecture.md §5; "Server not reachable" while SSE is down), `ModelSelect` (`panel: "topic" | "video" | "test" | "chat"`; options from `useModels`, grouped by tier, `recommended_for` shown as a badge; preselects `settings.last_models[panel]`), `LlmGatedButton` (`Button` + `useLlmGate`; disabled with the hint as its tooltip).
+**`llm/`**: `LlmStatusIndicator` (dot + label in the top bar; a click opens a popover with the hint and a *Check again* button, architecture.md §5; "Server not reachable" while SSE is down), `ModelSelect` (`panel: "explanation" | "video" | "test" | "chat"`, the `last_models` keys of backend.md §3.0; options from `useModels`, grouped by tier, `recommended_for` shown as a badge; preselects `settings.last_models[panel]`), `LlmGatedButton` (`Button` + `useLlmGate`; disabled with the hint as its tooltip).
 
 **`auth/`**: `LoginForm` (one general error, US-01), `RegisterForm`, `InvalidInviteNotice`.
 
@@ -231,7 +231,7 @@ Thin wrappers that set the styling once. Radix supplies behaviour and accessibil
 
 **`topics/`**:
 - `TopicSidebar` → `TopicSearch` (client-side filter on the loaded titles; the list is small, so no request per keystroke), `TopicList`, `TopicListItem` (title, `Spinner` when any `*_busy` is true (US-03), `TopicActionsMenu`).
-- `NewTopicForm`: topic field, `SuggestionChips` (US-08), `SegmentedControl` detail level, `PromptField`, `ModelSelect panel="topic"`, *Add video* toggle that reveals `VideoConfigForm` (US-11), *Generate* (`LlmGatedButton`, loading during stage 0). On a clarification answer it shows `ClarificationBox` (question + suggestion chips that fill the field, US-09) and keeps the input (US-38).
+- `NewTopicForm`: topic field, `SuggestionChips` (US-08), `SegmentedControl` detail level, `PromptField`, `ModelSelect panel="explanation"`, *Add video* toggle that reveals `VideoConfigForm` (US-11), *Generate* (`LlmGatedButton`, loading during stage 0). On a clarification answer it shows `ClarificationBox` (question + suggestion chips that fill the field, US-09) and keeps the input (US-38).
 - `TopicHeader`: `Breadcrumb`, title, `VideoMenu`, `TestMenu`, *Ask*, `TopicActionsMenu`. Video, Test and Ask are enabled only when `explanation_unlocked` is true (the backend's flag; it also refuses these calls with 409 before that). Disabled, their tooltip says "Read the explanation first."
 - `ExplanationSection`: locked → a short note + `PrerequisiteList` + `UnlockButton`; unlocked → `PrerequisiteList` (read-only) + `MathMarkdown variant="article"`.
 - `TopicActionsMenu` → `RenameTopicDialog` (US-05), `DeleteTopicDialog` (loads `useDeleteImpact` when it opens and names the linking topics, US-06).

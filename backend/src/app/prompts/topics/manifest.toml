@@ -1,0 +1,7 @@
+# Prompt version and template hashes (backend.md §6.5 "Prompts").
+# Change a template → bump `version` and update its hash; tests/test_prompts.py checks it.
+version = "topics-1"
+
+[hashes]
+"suggest.system.md" = "6d8b72054ad91ec2568ddca0f2746da2b5a12dea29f4fb5245f4cbff1a97a6d0"
+"suggest.user.md" = "5a78880875baa7f588983e9126fd18d04b892545218cfc104449ff9a8d059877"

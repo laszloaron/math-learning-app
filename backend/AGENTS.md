@@ -31,5 +31,14 @@ FastAPI app: the public API, LLM pipelines, background jobs, SQLite, accounts an
 - Prompts are versioned template files; a change bumps `prompt_version` (backend.md §6.5).
 - `APP_ENV` defaults to `production`; production refuses dev switches (backend.md §7).
 
+## Where things are
+- Wiring: `container.py` (`AppContainer`, registers a `JobHandler` per job kind), `main.py` (lifespan, backend.md §7), `cli.py` (owner commands).
+- Prompts: `src/app/prompts/<pipeline>/*.md` + `manifest.toml`. Changing a template → bump `version`, update its hash (`tests/test_prompts.py` fails otherwise).
+- KaTeX 0.19.1 is vendored in `pipelines/explanation/katex/` and run in `quickjs`; the frontend pins the same version.
+- Tests: `tests/fakes.py` (`FakeFactory`, `FakeLLM`, `FakeSandbox`), `tests/conftest.py` (migrated temp DB, container with fakes, API client). The isolation test is generated from the OpenAPI routes: a new route with a body needs an example in `tests/test_isolation.py`.
+- `openapi.json`: export after an API change (`create_app().openapi()`); the frontend's `gen:api:file` reads it.
+- Logging: `logs.py` (metadata only, never learner content; tracebacks hide exception messages outside development; backend.md §11).
+- Choices made while implementing: backend.md §11.
+
 ## Status
-Chassis only (implementation-plan step 1): `config.py`, stub `GET /api/health`, empty packages, `config/models.toml`, Alembic setup. `quickjs` is added in step 4.5.
+Step 4 written (2026-12-06): every table, view, service and endpoint of backend.md / architecture.md §6; static checks clean; `uv run pytest` 192 passed; stack and CLI tested. Open: the runs against the shim (joint test list in docs/implementation-plan.md).

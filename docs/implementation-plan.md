@@ -1,6 +1,6 @@
 # Implementation plan
 
-> **Status:** step 1 done and tested 2026-12-05. Step 2 (llm-shim) done 2026-12-05: written and its joint test list run (all passed). Step 3 (sandbox) done 2026-12-05: written and its joint test list run (all passed after fixes; the human look at the golden renders is open); waiting for the user's sign-off. Steps 4–5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
+> **Status:** step 1 done and tested 2026-12-05. Step 2 (llm-shim) done 2026-12-05: written and its joint test list run (all passed). Step 3 (sandbox) done 2026-12-05: written and its joint test list run (all passed after fixes; the human look at the golden renders is open); waiting for the user's sign-off. Step 4 (backend) written 2026-12-06, OpenAPI schema exported to `backend/openapi.json`; joint test items 1–4 run (suite, stack, CLI, KaTeX on real explanations: all pass after 4 bug fixes); items 5–7 (manual run, evaluation sets, job times) need the shim, item 8 OpenAI keys; then the user's sign-off. Step 5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
 
 ## Order and why
 
@@ -184,55 +184,55 @@ Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM 
 
 **Detailed plan:** [backend.md](backend.md) (database, classes, services, testing) on top of [architecture.md](architecture.md) §5–§6 (layers, LLM provider, model selection, jobs, data rules, public API). Each feature's pipeline and prompts are in its pipeline doc: [explanation-pipeline.md](explanation-pipeline.md), [test-pipeline.md](test-pipeline.md), [video-pipeline.md](video-pipeline.md). Behaviour comes from [user_stories.md](user_stories.md).
 
-### 4.1 Foundation
+### [x] 4.1 Foundation
 - **Spec:** [backend.md](backend.md) §1 (B1–B13), §2, §3, §4, §6.1, §6.3, §6.7, §7; [architecture.md](architecture.md) §5 (layers, data rules).
 - **Goal:** database, domain and wiring without features.
 - **Tasks:** `db/database.py` (pragmas, `BEGIN IMMEDIATE`), the first Alembic migration with **all** tables, indexes, `CHECK`s and views, `domain/` (enums, transitions, errors, `match_key`, test mix, numeric parsing), `UnitOfWork` (events after commit), repositories (every learner read takes `user_id`), `EventBus`, error handler, `AppContainer`, lifespan; database and domain tests.
 - **Done when:** written; static checks clean.
 
-### 4.2 Accounts
+### [x] 4.2 Accounts
 - **Spec:** [backend.md](backend.md) §3.0, §6.6 (`AuthService`, `AccountService`, register flow, `Maintenance`), §6.7 (authentication dependency), §8 (accounts, isolation rows); [architecture.md](architecture.md) D4, §6 (auth/account endpoints), §9 (admin commands, backups); [user_stories.md](user_stories.md) Epic 1.
 - **Goal:** invite-only accounts with sessions (US-01, 40, 41, 45).
 - **Tasks:** `AuthService`, `cli.py`, throttling, `current_user` router dependency, account deletion, `Maintenance`; account tests; the **two-user isolation test** generated from the OpenAPI route list, so every later endpoint is covered automatically.
 - **Done when:** written; static checks clean.
 
-### 4.3 LLM access
+### [x] 4.3 LLM access
 - **Spec:** [architecture.md](architecture.md) D2, D3, D5, D7, §1 (risk), §5 (LLM provider, model catalog and selection, API keys, LLM status); [backend.md](backend.md) §3.0 (`user_api_keys`, `user_settings`), §3.8, §6.2, §8 (provider, LLM status, secrets rows); [user_stories.md](user_stories.md) US-39, US-43, US-44, US-46.
 - **Goal:** keys, model choice, the provider with one retry rule, the call log and the live LLM status (incl. automatic re-check and *Check again*).
-- **Tasks:** `ModelCatalog`, `KeyVault`, `OpenAICompatProvider`, `StepLLM`, `LLMFactory`, `LLMStatusTracker`, `ModelService`, key/settings/models/status endpoints, SSE endpoint, startup check of every schema against the strict subset; `respx` provider tests, status tests, secrets test.
+- **Tasks:** `ModelCatalog`, `KeyVault`, `OpenAICompatProvider`, `StepLLM`, `LLMFactory`, `LLMStatusTracker`, `ModelService`, key/settings/models/status endpoints, SSE endpoint, startup check of every schema against the strict subset; provider tests against a fake HTTP server, status tests, secrets test.
 - **Done when:** written; static checks clean.
 
-### 4.4 Jobs, prompts, sandbox client
+### [x] 4.4 Jobs, prompts, sandbox client
 - **Spec:** [backend.md](backend.md) §3.7, §6.4, §6.5 ("Prompts" bullet); [architecture.md](architecture.md) §5 (Jobs); [sandbox.md](sandbox.md) §10; prompt conventions in [explanation-pipeline.md](explanation-pipeline.md) §9 and [test-pipeline.md](test-pipeline.md) §8.1.
 - **Goal:** the shared machinery of every pipeline.
 - **Tasks:** `JobRunner`, `JobContext`, startup recovery, `PromptLibrary` + `manifest.toml` hash test, `HttpSandboxClient`, `FakeSandbox`, `FakeLLM`; tests for resume, cancel-and-await, recovery.
 - **Done when:** written; static checks clean.
 
-### 4.5 Topics, explanation, prerequisites
+### [x] 4.5 Topics, explanation, prerequisites
 - **Spec:** [explanation-pipeline.md](explanation-pipeline.md), whole doc (stages 0–3, titles and matching, prompts §9); [backend.md](backend.md) §3.1, §3.2, §4 (`v_topic_summary`, `v_prerequisite`, `v_topic_lineage`, `v_topic_incoming_link`), §6.6 (create, explanation finished, unlock, delete flows); [architecture.md](architecture.md) §6 (topic and prerequisite endpoints, `TopicDetail`); [user_stories.md](user_stories.md) Epics 2–4, US-06.
 - **Goal:** US-02–US-18, US-38, US-42 through the API.
 - **Tasks:** prompt templates of explanation-pipeline.md §9, `TopicValidator`, `ExplanationPipeline` (write, checks incl. KaTeX via `quickjs`, `ConceptExtractor`), `TopicService`, `SuggestionService`, topic endpoints, `TopicDetail`; pipeline and service tests.
 - **Done when:** written; static checks clean.
 
-### 4.6 Tests
+### [x] 4.6 Tests
 - **Spec:** [test-pipeline.md](test-pipeline.md), whole doc (steps, evaluation, prompts P1–P5, T1); [backend.md](backend.md) §3.4, §4 (`v_test_summary`, `v_test_question_public`), §6.5 (`QuestionTypeHandler`), §6.6 (opening a test, closing the page, `ExamWatcher`), §6.7 (response schema families); [user_stories.md](user_stories.md) Epic 6.
 - **Goal:** US-25–US-31, backend side.
 - **Tasks:** prompt templates P1–P5, T1; generation and evaluation pipelines, `TestService` (`open` → `in_progress`, answers, heartbeat, leave, evaluate, retries, explain message), `ExamWatcher`; "tests closing" and **answer secrecy** tests.
 - **Done when:** written; static checks clean.
 
-### 4.7 Q&A
+### [x] 4.7 Q&A
 - **Spec:** [backend.md](backend.md) §3.5, §4 (`v_chat_skipped_concept`), §6.5 (`ConceptExtractor`), §6.6 (chat question, retry flows); [architecture.md](architecture.md) §5 (Conversations); [explanation-pipeline.md](explanation-pipeline.md) §9.4 (extractor, Q&A variant); [test-pipeline.md](test-pipeline.md) §6, §8.7; [user_stories.md](user_stories.md) Epic 7, US-31.
 - **Goal:** US-32–US-37 and the Explain flow.
 - **Tasks:** chat prompts, `ChatAnswerPipeline`, held answers, `continue_`, `retry`, `explain_question`, `close`; service tests.
 - **Done when:** written; static checks clean.
 
-### 4.8 Video
+### [x] 4.8 Video
 - **Spec:** [video-pipeline.md](video-pipeline.md), whole doc (algorithm steps 1–6, prompts V1–V4; V5 not in v1); [backend.md](backend.md) §3.3, §3.6, §6.5 (video bullet, `SceneStore`), §6.6 (unlock → `start_queued`); [sandbox.md](sandbox.md) §3, §10; [user_stories.md](user_stories.md) US-11, Epic 5.
 - **Goal:** US-11, US-19–US-24: a ~2-minute video with subtitles.
 - **Tasks:** prompt templates V1–V4 + the condensed `{{manim_guide}}`, V1/V2 with checks and `StateTracker`, V3/V4 with code checks, render-and-fix loop with one code regeneration per scene, `SceneStore`, final render, assembly, `MediaStore`, `VideoService` (one active video per learner, queued start at unlock, cancel, retry of failed scenes only), media endpoint with Range; pipeline tests (fix loop, regeneration, resume) and the video-limit concurrency test.
 - **Done when:** written; static checks clean; `openapi.json` exported for step 5.
 
-### 4.9 Review gate – Step 4
+### [x] 4.9 Review gate – Step 4
 - Read-through: every table, view and service method of backend.md exists; the exported OpenAPI schema matches architecture.md §6 (paths, status codes, `409`/`422` bodies); every backend.md §8 test level has tests.
 - **Added to the joint test list:** the backend test suite; a manual run against the shim (dev learner with the `claude-shim` key) for explanation, test, Q&A and one video per spec topic; the evaluation sets of explanation-pipeline.md §10 and video-pipeline.md; later, with OpenAI keys (costs money): the strict-schema contract test and the catalog defaults (architecture.md §12).
 
@@ -343,5 +343,25 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
 - [x] Disconnect: the client gave up after 4 s of a ~16 s render; the `manim render` child seen at 3 s was gone right after, and `/tmp` was empty (run dir removed).
 - [ ] **For the user:** look at the golden renders in `sandbox/test-output/` (`*-draft.mp4`, `*-final.mp4`, `.srt`; frame grids in `frames/`). A first look at the frames: subtitles readable on their backdrop and matching the picture, Inter font, nothing clipped, transformed grids stop at the subtitle backdrop. To judge: formulas (`MathTex`, size medium = 36) look smaller than `Text` of the same size; if that is unwanted, raise the formula sizes in `lesson/theme.py`.
 - Note: `starlette.testclient` warns that `httpx` is deprecated in favour of `httpx2` (test-only; the shim already uses `httpx2`). Harmless now; switch when a dependency update is due.
+
+**Step 4 – backend** (items 1–4 run 2026-12-06, Docker Desktop on Windows: all pass after the fixes below. Items 5–7 need the shim; item 8 needs OpenAI keys)
+- [x] `cd backend && uv run pytest`: **187 passed** (fakes only), no warnings; ruff, format and pyright clean. The same suite on **Linux** (`uv:python3.12-bookworm-slim`, same lockfile, copy of the source): 187 passed, ruff and format clean. *Found:*
+  - **Four JSON columns were `NOT NULL`** although they are filled later (`plan_json`, `start_state_json`, `storyboard_json`, `judge_points`): every video request would have failed at insert → nullable in the model and the migration `0001` (backend.md §3).
+  - **The strict-schema builder dropped fields named `title`** (it dropped the keyword at every level, including inside `properties`): the backend could not start (`check_all`), and the topic, concept and video-plan schemas lost their titles → `_fix` skips the name level of `properties`/`$defs`; regression test in `test_schemas.py`.
+  - **Backups never worked:** `VACUUM INTO` ran inside the `BEGIN IMMEDIATE` the connection hook starts → the hook skips connections in `AUTOCOMMIT` (`db/database.py`).
+  - **The invite code appeared in uvicorn's access log** (`GET /api/auth/invites/<code>`, B13) → `app/logs.py` redacts it to `***`; test in `test_secrets.py`.
+  - `respx` doesn't patch `httpx2`, the HTTP client of the `openai` SDK 3.x → the provider tests use an `httpx2.MockTransport` given to the provider; `respx` removed (backend.md §8).
+  - Test-only: the resume test compared with the uncleaned lesson; pytest tried to collect the `TestMode`/`TestStatus` enums (`__test__ = False`).
+- [x] Dev stack (`docker compose -f compose.yaml -f compose.dev.yaml up --build -d`): the backend is `healthy`; the lifespan migrated `/data/app.db` to `0001` (all tables and views, WAL), created `/media/videos`, and `Maintenance` wrote `/data/backups/app-….db` 60 s after start (`integrity_check` ok). `GET /api/health` → `{"status":"ok","sandbox":true}` on `127.0.0.1:8000` and through Caddy on `:8080`. A restart shuts down and starts again cleanly. Static checks in the image: not possible and not needed, because the image is built `--no-dev` on purpose; they are covered by the Linux run above.
+- [x] Admin CLI (`docker compose exec backend python -m app.cli …`): `create-invite` prints `https://<SITE_ADDRESS>/register?invite=…`, `--days 0` refused; `list-invites` shows id, expiry and note; `revoke-invite` (the revoked code then answers `not_found`; unknown id → "No such invite."); registration with the link → `201`, the invite is used up; `reset-password` (a mismatch or a short password is refused; afterwards the old session and the old password → `401`, the new one works); `delete-user` (a wrong confirmation keeps the user; case-insensitive name; afterwards no user, session or settings rows and the session → `401`). The video folder removal is covered by `test_accounts.py` (no video existed in the stack yet). Without a TTY (`exec -T`) `getpass` warns that the input may be echoed; an interactive `exec` doesn't.
+- [x] KaTeX in `quickjs` (backend.md §10), run 2026-12-06 with three real explanations from the shim (dev learner, `claude-shim` key; SVD *from the beginning*, KL divergence and gradient *refresh*, model `sonnet`): validation (`haiku`, structured) 3–4 s per topic, the whole job 28–40 s (one write, one extract, no rewrite), 4–7 prerequisites each. All **279 formulas** (23 display, incl. `aligned`) pass; the check takes **61–161 ms per lesson**, loading KaTeX into QuickJS 0.05 s. Broken formulas are reported with KaTeX's message: unknown macro, missing brace, unclosed `aligned`, double superscript; an unclosed `$` gets the parser's own message. The options match the frontend's (version 0.19.1, `trust: false`; `strict` only warns in both; `throwOnError` differs on purpose). Not testable before step 5: that `remark-math` finds the same formulas as the backend's delimiter parser (check in the browser walkthrough).
+  - *Found:* KaTeX marks the error position with combining underlines (`\̲n̲r̲o̲m̲`), which went into the rewrite prompt and made the LaTeX unreadable → stripped (backend.md §11); the KaTeX check got its own test with the real KaTeX (`tests/test_katex.py`; there was none).
+  - Note (test script, not the app): polling every 5 s hit uvicorn's 5 s keep-alive timeout once ("server disconnected"); a client polling at that interval must retry. The frontend uses SSE, not polling.
+- [ ] Manual run against the shim (dev learner, `claude-shim` key saved through *Settings*): register via invite, key check, model list, LLM status and *Check again*; a vague topic (clarification), a valid topic (explanation, prerequisites, unlock, open/known), *Retry* after a failure; a practice test and an exam with all three question types (sandbox numericals, MC solver, judge), closing the page during both, *Explain* into the Q&A; Q&A with a concept check, *Continue*, *Retry*, closing the chat; one video per spec topic (dot product, gradient, eigenvectors, SVD, softmax, KL divergence) including a scene fix, *Cancel* and *Retry* of failed scenes only; the one-video-per-learner rule; SSE events arrive and only for the own learner; account deletion.
+- [ ] Evaluation sets: explanation-pipeline.md §10 and the video evaluation of video-pipeline.md on the shim; note failures per prompt (they decide prompt changes, each with a `manifest.toml` version bump).
+- [ ] Job limits and times on the real machine: explanation, test generation and video durations; whether the per-kind limits (backend.md §11) and the sandbox render queue fit together.
+- [ ] Later, with OpenAI keys (costs money): the strict-schema contract test against OpenAI and the catalog defaults (architecture.md §12); confirm the model ids and fill in the prices in `config/models.toml`.
+- Done after item 4 (2026-12-06): the backend's own logs only reached the console as warnings (no logging configuration), so a failed job was invisible → `app/logs.py` configures the `app.*` loggers at INFO with metadata-only lines (jobs, LLM calls, recovery, backups), and outside development tracebacks hide exception messages (backend.md §11 "Logging"). Suite: **192 passed**; seen in the dev container (`backup written: …`).
+- Note: two bugs were found while writing the tests and fixed: the video renderer's *Retry* path passed already-extracted scene code back through the fenced-code-block extraction (every resumed scene would fail as a syntax error); and backend.md §6.6 said a chat retry creates a new job, which `ux_job_chat` forbids (now: the row is re-queued).
 
 **Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.

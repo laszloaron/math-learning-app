@@ -41,6 +41,23 @@ class Settings(BaseSettings):
     llm_per_learner_concurrency: int = 4
     llm_global_concurrency: int = 16
 
+    # Accounts (backend.md §3.0): sliding session expiry.
+    session_days: int = 30
+
+    # US-08: suggested to a learner with no topics yet (backend.md §3.9).
+    starter_topics: list[str] = [
+        "Dot Product",
+        "Gradient",
+        "Eigenvalues and Eigenvectors",
+        "Singular Value Decomposition (SVD)",
+        "Softmax Function",
+        "Kullback-Leibler Divergence (KL Divergence)",
+        "Chain Rule",
+        "Bayes' Theorem",
+        "Matrix Multiplication",
+        "Gradient Descent",
+    ]
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

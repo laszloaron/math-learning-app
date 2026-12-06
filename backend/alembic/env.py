@@ -37,8 +37,13 @@ def _configure(connection: Connection | None = None, url: str | None = None) -> 
     )
 
 
+def _url() -> str:
+    # Startup and the tests pass the URL (app.db.migrate); the CLI falls back to the settings.
+    return context.config.get_main_option("sqlalchemy.url") or get_settings().database_url
+
+
 def run_migrations_offline() -> None:
-    _configure(url=get_settings().database_url)
+    _configure(url=_url())
     with context.begin_transaction():
         context.run_migrations()
 
@@ -50,7 +55,7 @@ def _run_sync(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(get_settings().database_url)
+    engine = create_async_engine(_url())
     async with engine.connect() as connection:
         await connection.run_sync(_run_sync)
     await engine.dispose()

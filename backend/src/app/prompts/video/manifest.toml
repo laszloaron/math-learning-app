@@ -1,0 +1,15 @@
+# Prompt version and template hashes (backend.md §6.5 "Prompts").
+# Change a template → bump `version` and update its hash; tests/test_prompts.py checks it.
+version = "video-1"
+
+[hashes]
+"code.system.md" = "f28ee87e8a3023dc62c31c3d425cf1c321297799026c7e2ff213d72409fd1016"
+"code.user.md" = "fe28212ae6aafe4478c06d070c0908777d6adeb2d1f2cf259b6e806672e69992"
+"fix.system.md" = "cb1cfb8d152c0497d3c20c00dd18a0dc8a2d27004b8fea9bc922c7e20bd0a74e"
+"fix.user.md" = "d148ef2d9ca5a0f2ad9c27e457922d23f24dc8c001e24f0bf9e9f471657013a8"
+"manim_guide.md" = "e1fa6e0f14d1ef54622e0113564d6a49b15523e1609f9297bfebbc58a1966859"
+"plan.system.md" = "51c2332197b20d9d7296b1fae69a9c12378204f3b27735d7770b4622c0e3ee0c"
+"plan.user.md" = "aff3579db6d34dcda0da040fef14e604da9310caefc2df0c294f94d1a8517fac"
+"retry.user.md" = "3239239b10b255721b6065ee68bbc97564a29b22333017d597f284bcd4112396"
+"storyboard.system.md" = "05edfae723d8676b220de8548e67e09d67ea55b6cfcc70e0e20dedcec66457db"
+"storyboard.user.md" = "90de67b1499f873e60582053f8dbf9cd60bb0a48a9343bdda5ea794c2ddd77c9"

@@ -32,4 +32,4 @@ Each service folder has its own `AGENTS.md` (rules, commands, which doc sections
 - Generation settings per step (temperature or reasoning effort, output limits): the "Prompts" section of each pipeline doc.
 
 ## Status
-Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) done and tested; step 2 (llm-shim) done and tested (joint test list in the plan); step 3 (sandbox) done and tested (joint test list in the plan), waiting for the user's look at the golden renders and sign-off. Next: step 4 (backend) after sign-off.
+Architecture decided (hosted, bring-your-own-key, invite-only). `docs/implementation-plan.md` step 1 (chassis) done and tested; step 2 (llm-shim) done and tested (joint test list in the plan); step 3 (sandbox) done and tested (joint test list in the plan), waiting for the user's look at the golden renders and sign-off. Step 4 (backend) written 2026-12-06; joint test items 1–4 (suite: 192 passed, stack, CLI, KaTeX on real explanations) pass; items 5–7 need the shim, then the user's sign-off; then step 5 (frontend), which generates its API types from `backend/openapi.json`.

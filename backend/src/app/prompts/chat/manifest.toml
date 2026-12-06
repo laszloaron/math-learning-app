@@ -1,0 +1,10 @@
+# Prompt version and template hashes (backend.md §6.5 "Prompts").
+# Change a template → bump `version` and update its hash; tests/test_prompts.py checks it.
+version = "chat-1"
+
+[hashes]
+"answer.system.md" = "7a6e74bc61d9c8769238bf54edf934e365f284e61a9b7e0ebb0c6169fa4df12e"
+"answer.user.md" = "270d603069d67a186c0ec30aaa5db4db1e5f681e66b41601a879665308a849c3"
+"extract.system.md" = "7ee7ad3c7b09c2d24b15dc353e20371d9e549170d6a0f1611fc5f6096569b5aa"
+"extract.user.md" = "d8ad51237e180f02c45dcce88b8205ae7d1bad7cdae49ec22a6f217ecc9e37cd"
+"question.md" = "cb4979bcf4907c0e2b86a8f8cd9b3b90b43ca26275183f76718ae289b2d772fa"
