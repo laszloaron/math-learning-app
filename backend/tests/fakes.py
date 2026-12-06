@@ -14,7 +14,7 @@ from typing import Any, TypeVar, cast
 
 from pydantic import BaseModel
 
-from app.llm.errors import LLMBadOutput, LLMNoKey
+from app.llm.errors import LLMBadOutput, LLMError, LLMNoKey
 from app.llm.factory import LLMFactory
 from app.llm.types import Prompt
 from app.sandbox.client import (
@@ -96,10 +96,13 @@ TEST_KEY = "sk-test-SECRET-key-0000"
 
 
 class FakeKeyClient:
-    def __init__(self, ids: list[str]) -> None:
+    def __init__(self, ids: list[str], error: LLMError | None = None) -> None:
         self.ids = ids
+        self.error = error
 
     async def list_models(self) -> list[str]:
+        if self.error is not None:
+            raise self.error
         return list(self.ids)
 
 
@@ -112,6 +115,7 @@ class FakeFactory:
         self.model_ids = model_ids or ["gpt-5-nano", "gpt-5-mini", "gpt-5"]
         self.no_key: set[int] = set()
         self.models: list[tuple[str, str | None]] = []
+        self.list_error: LLMError | None = None  # raised by the key client's `list_models`
 
     async def for_step(self, user_id: int, step: str, model: str | None = None) -> FakeLLM:
         if user_id in self.no_key:
@@ -125,7 +129,7 @@ class FakeFactory:
         return "openai", TEST_KEY
 
     def for_key(self, provider: str, key: str) -> FakeKeyClient:
-        return FakeKeyClient(self.model_ids)
+        return FakeKeyClient(self.model_ids, self.list_error)
 
     async def close(self) -> None:
         return None

@@ -72,6 +72,7 @@ class JobRunner:
             kind: asyncio.Semaphore(n) for kind, n in {**DEFAULT_LIMITS, **(limits or {})}.items()
         }
         self._tasks: dict[int, asyncio.Task[None]] = {}
+        self._shutting_down = False
 
     def register(self, kind: JobKind, handler: JobHandler) -> None:
         self._handlers[kind] = handler
@@ -103,7 +104,11 @@ class JobRunner:
             await task
 
     async def cancel_all(self) -> None:
-        """Shutdown (backend.md §7 step 7): running jobs are recovered as "interrupted"."""
+        """Shutdown (backend.md §7 step 7): the tasks stop, but their rows stay `running` /
+        `queued`, so the next start recovers them (running → "interrupted", queued → run).
+        Marking them `cancelled` (as a learner's *Cancel* does) left their resource stuck in
+        `generating` with no job, forever (joint run, item 5)."""
+        self._shutting_down = True
         for job_id in list(self._tasks):
             await self.cancel(job_id)
 
@@ -147,8 +152,11 @@ class JobRunner:
                 await self._finish(job_id)
                 log.info("job %s (%s) succeeded in %s", job_id, kind, took())
         except asyncio.CancelledError:
-            log.info("job %s (%s) cancelled after %s", job_id, kind, took())
-            await asyncio.shield(self._cancelled(job_id))
+            if self._shutting_down:
+                log.info("job %s (%s) stopped by shutdown after %s", job_id, kind, took())
+            else:
+                log.info("job %s (%s) cancelled after %s", job_id, kind, took())
+                await asyncio.shield(self._cancelled(job_id))
             raise
         except (JobFailed, LLMError, DomainError) as exc:
             log.warning("job %s (%s) failed after %s: %s", job_id, kind, took(), exc.kind)

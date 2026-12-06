@@ -319,7 +319,8 @@ Be strict. Give a short reason for each "false".
 You grade a learner's free-text answer to a math question. You get the question, a reference
 answer and rubric points. Each rubric point is one essential idea.
 
-For each rubric point decide whether the learner's answer contains it.
+For each rubric point decide whether the learner's answer contains it. Decide every point exactly
+once and give its number as shown in <rubric> (the first point is 1).
 - Count it as present if the idea is clearly expressed, in any words or notation, including
   plain-text math (A^T A, lambda, sum_i x_i) and minor typos.
 - Count it as absent if the idea is missing, only hinted at, wrong, or contradicted elsewhere
@@ -351,11 +352,12 @@ missing or wrong. If everything is present, say briefly what made the answer cor
 ```json
 {
   "points": [
-    {"rubric_index": 0, "evidence": "string | null (short quote from the answer)", "present": true}
+    {"rubric_number": 1, "evidence": "string | null (short quote from the answer)", "present": true}
   ],
   "justification": "string"
 }
 ```
+`rubric_number` is the number the judge sees in `<rubric>` (1 = the first point); code checks that every point is decided exactly once and stores it 0-based as `rubric_index` in `test_answers.judge_points`. (The first version asked for a 0-based index while showing "1., 2.": the model answered 1..N, and every theoretical answer failed to grade; found in the joint run.)
 The model does **not** output the final verdict: code sets `correct = all(points.present)`. This keeps the 1/0 rule in code, where it can't drift. `evidence` makes the model quote the answer before it decides, and makes disputed grades easy to check.
 The explanation is not sent to the judge: the reference and rubric already contain what is needed, and a shorter context makes grading cheaper and more focused.
 

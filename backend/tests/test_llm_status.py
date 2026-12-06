@@ -4,9 +4,15 @@ Fake sleep: the re-check loop runs without waiting."""
 
 import asyncio
 
+import pytest
+
+from app.container import AppContainer
 from app.domain.enums import KeyStatus, LLMStatus
 from app.events.bus import EventBus
+from app.llm.errors import LLMUnreachable
 from app.llm.status import LLMStatusTracker
+from tests.conftest import make_user
+from tests.fakes import FakeFactory
 
 USER = 1
 
@@ -107,3 +113,19 @@ async def test_status_changes_are_published_to_the_owner_only() -> None:
     assert event.public() == {"type": "llm.status", "status": "key_invalid"}
     assert not pending_theirs.done()
     pending_theirs.cancel()
+
+
+async def test_a_failed_model_list_reaches_the_status(
+    container: AppContainer, fake_factory: FakeFactory
+) -> None:
+    # Joint run, item 5: a video request failed with 503 in the model check, but the status
+    # stayed `connected` (the model list didn't report to the tracker).
+    user = await make_user(container)
+    container.tracker.load({user.id: KeyStatus.VALID})
+    fake_factory.list_error = LLMUnreachable()
+    with pytest.raises(LLMUnreachable):
+        await container.models.check_model(user.id, "gpt-5-mini")
+    assert container.tracker.get(user.id) == LLMStatus.PROVIDER_UNREACHABLE
+    fake_factory.list_error = None
+    await container.models.check_model(user.id, "gpt-5-mini")
+    assert container.tracker.get(user.id) == LLMStatus.CONNECTED

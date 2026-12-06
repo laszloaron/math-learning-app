@@ -12,10 +12,17 @@ from pydantic import BaseModel
 from app.domain.enums import DetailLevel, Difficulty, QuestionType
 from app.domain.errors import JobFailed
 from app.jobs.context import JobContext, MemoryStageStore
+from app.llm.errors import LLMBadOutput
 from app.llm.types import Prompt
 from app.pipelines.test.generate import TestConfig, TestGenerator
 from app.pipelines.test.pipeline import TestGenerationPipeline
-from app.pipelines.test.question_types import HandlerSet, McCheck
+from app.pipelines.test.question_types import (
+    AnswerIn,
+    FinalQuestion,
+    HandlerSet,
+    McCheck,
+    TheoreticalHandler,
+)
 from app.prompts.library import PromptLibrary
 from tests.fakes import FakeLLM, FakeSandbox, Script
 
@@ -128,3 +135,43 @@ async def test_duplicates_fail_and_repairs_run_out() -> None:
     with pytest.raises(JobFailed) as excinfo:
         await _pipeline(script, Solver()).run(CONFIG, {MC: 5}, _ctx())
     assert excinfo.value.kind == "generation_failed"
+
+
+def _theory() -> FinalQuestion:
+    return FinalQuestion(
+        type=QuestionType.THEORETICAL,
+        objective="Explain why gradient descent decreases f",
+        stem="Why does a small step against the gradient decrease f?",
+        reference_answer="f(x - eta g) ~ f(x) - eta |g|^2 < f(x).",
+        rubric=["Uses the first-order approximation", "Gets -eta |g|^2 < 0"],
+    )
+
+
+def _point(number: int, present: bool) -> dict[str, Any]:
+    return {"rubric_number": number, "evidence": None, "present": present}
+
+
+async def test_the_judge_numbers_rubric_points_as_it_sees_them() -> None:
+    # Joint run, item 5: the rubric is shown "1. 2." and the model answered 1..N, while the
+    # code expected 0-based indexes: every theoretical answer failed to grade.
+    script = Script().add(
+        "test.judge",
+        {"points": [_point(2, False), _point(1, True)], "justification": "You missed one."},
+    )
+    handler = TheoreticalHandler(PromptLibrary(), None, FakeLLM("test.judge", script))
+    grade = await handler.grade(_theory(), AnswerIn(text="Linear approximation..."))
+    assert grade.is_correct is False
+    assert grade.judge_points == [
+        {"rubric_index": 0, "evidence": None, "present": True},
+        {"rubric_index": 1, "evidence": None, "present": False},
+    ]
+    prompt = script.prompts["test.judge"][0]
+    assert "1. Uses the first-order approximation" in prompt.messages[-1].content
+
+
+async def test_the_judge_must_decide_every_point_once() -> None:
+    zero_based = {"points": [_point(0, True), _point(1, True)], "justification": "x"}
+    script = Script().add("test.judge", zero_based, zero_based)
+    handler = TheoreticalHandler(PromptLibrary(), None, FakeLLM("test.judge", script))
+    with pytest.raises(LLMBadOutput):
+        await handler.grade(_theory(), AnswerIn(text="..."))

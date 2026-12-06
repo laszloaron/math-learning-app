@@ -8,7 +8,7 @@ import httpx
 
 from app.container import AppContainer
 from app.domain.enums import TestMode
-from tests.builders import MODEL, mc_test, ready_topic, settle
+from tests.builders import MODEL, mc_test, ready_topic, ready_video, settle
 from tests.conftest import login, make_user
 from tests.fakes import FakeFactory
 
@@ -172,3 +172,20 @@ async def test_held_answer_is_never_returned(
     await settle(container.runner)
     chat = await client.get(f"/api/topics/{topic_id}/chat")
     assert "HELD ANSWER TEXT" not in chat.text
+
+
+async def test_the_media_urls_of_a_ready_video_are_served(
+    client: httpx.AsyncClient, container: AppContainer
+) -> None:
+    # Joint run, item 5: `subtitles_url` used the file name (`video.srt`), which the media
+    # route refuses (`subtitles.srt`): the player's subtitles failed with 422.
+    user = await make_user(container, "alice")
+    await login(client, "alice")
+    topic_id = await ready_topic(container, user.id)
+    await ready_video(container, topic_id)
+    (video,) = (await client.get(f"/api/topics/{topic_id}/videos")).json()
+    for url in (video["url"], video["subtitles_url"]):
+        response = await client.get(url)
+        assert response.status_code == 200, url
+    ranged = await client.get(video["url"], headers={"Range": "bytes=0-3"})
+    assert ranged.status_code == 206 and ranged.content == b"fake"

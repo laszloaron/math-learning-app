@@ -7,9 +7,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.db.uow import UnitOfWorkFactory
-from app.domain.enums import ModelPanel
+from app.domain.enums import LLMStatus, ModelPanel
 from app.llm.catalog import ModelCatalog, ModelInfo
-from app.llm.errors import LLMModelUnavailable
+from app.llm.errors import LLMError, LLMModelUnavailable
 from app.llm.factory import LLMFactory
 from app.llm.status import LLMStatusTracker
 
@@ -54,7 +54,15 @@ class ModelService:
         else:
             provider, key = await self.factory.key_for(user_id)
             client = self.factory.for_key(provider, key)
-            ids = set(await client.list_models())
+            # The list is a check of the key (architecture.md §5 "LLM status", sources): its
+            # result goes to the status, so a failed model check doesn't leave it `connected`.
+            try:
+                ids = set(await client.list_models())
+            except LLMError as exc:
+                if exc.status is not None:
+                    await self.tracker.report(user_id, exc.status, "check")
+                raise
+            await self.tracker.report(user_id, LLMStatus.CONNECTED, "check")
             models = self.catalog.available(provider, ids)
             self._cache[user_id] = (self.clock(), provider, models)
         default = self.catalog.default_for(provider, "small", models) if models else None

@@ -8,7 +8,7 @@ import math
 import random
 from typing import Any, Protocol, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.domain.enums import QuestionType
 from app.domain.numeric import REL_TOL, abs_tol_for, format_key, is_close, parse_number
@@ -85,7 +85,10 @@ class TheoryCheck(BaseModel):
 
 
 class JudgePoint(BaseModel):
-    rubric_index: int
+    # The number the judge sees in <rubric> ("1. ..."), not a 0-based index: asked for an index
+    # while it reads "1., 2.", the model answered 1..N and every theoretical grading failed
+    # (joint run, item 5). Code converts it to the stored 0-based `rubric_index`.
+    rubric_number: int = Field(description="The point's number in <rubric> (1 = the first).")
     evidence: str | None
     present: bool
 
@@ -303,14 +306,18 @@ class TheoreticalHandler:
         )
 
         def covers_rubric(result: Judgement) -> None:
-            if sorted(p.rubric_index for p in result.points) != list(range(len(rubric))):
+            numbers = sorted(p.rubric_number for p in result.points)
+            if numbers != list(range(1, len(rubric) + 1)):
                 raise ValueError("the judge must decide every rubric point exactly once")
 
         result = await self.judge.generate_structured(prompt, Judgement, covers_rubric)
-        points = sorted(result.points, key=lambda p: p.rubric_index)
+        points = sorted(result.points, key=lambda p: p.rubric_number)
         return Grade(
             is_correct=all(p.present for p in points),
-            judge_points=[p.model_dump() for p in points],
+            judge_points=[
+                {"rubric_index": p.rubric_number - 1, "evidence": p.evidence, "present": p.present}
+                for p in points
+            ],
             judge_justification=result.justification.strip(),
         )
 

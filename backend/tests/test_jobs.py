@@ -187,3 +187,29 @@ async def test_memory_stage_store_round_trip() -> None:
     again = JobContext(1, store, await store.load(1))
     assert (await again.stage("x", Out, produce)).value == 7
     assert calls == 1
+
+
+async def test_shutdown_leaves_running_jobs_for_recovery(
+    db: Database, uow: UnitOfWorkFactory
+) -> None:
+    # Joint run, item 5: a restart marked the running video job `cancelled`, so recovery never
+    # saw it and the video stayed `generating` forever (and blocked every new video).
+    runner = JobRunner(db)
+    handler = Handler(uow)
+    handler.block = asyncio.Event()
+    runner.register(JobKind.EXPLANATION, handler)
+    job_id = await _job(uow)
+    runner.submit(job_id, JobKind.EXPLANATION)
+    for _ in range(200):
+        if "second" in handler.calls:
+            break
+        await asyncio.sleep(0.01)
+    await runner.cancel_all()
+    assert not runner.is_active(job_id)
+    assert (await _status(uow, job_id)).status == JobStatus.RUNNING
+
+    restarted = JobRunner(db)
+    restarted.register(JobKind.EXPLANATION, handler)
+    await restarted.recover_on_startup()
+    assert handler.failures == [INTERRUPTED]
+    assert (await _status(uow, job_id)).status == JobStatus.FAILED

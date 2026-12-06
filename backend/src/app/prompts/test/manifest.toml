@@ -1,12 +1,12 @@
 # Prompt version and template hashes (backend.md §6.5 "Prompts").
 # Change a template → bump `version` and update its hash; tests/test_prompts.py checks it.
-version = "test-1"
+version = "test-2"
 
 [hashes]
 "explain_message.md" = "011dd481320b4ddf92070bd1013ea7846eddb37065effc8958ac9ed23e021434"
 "generate.system.md" = "564c59a26cdab3d8a3ac6f8863fbf7d74aaa87ef9f6e19e8e53c0fdd4dc546f0"
 "generate.user.md" = "e84a16369028b10d7af27d087809f501cc3af7daea8a510d2cd41644bab20b87"
-"judge.system.md" = "6021fd9ca03d9f617aeb0302c287d97140344cfe3e0c50242bc93a7774c4a8b1"
+"judge.system.md" = "a92b8c5f5d8df962caa0ef9baffe18beed48ae1d4f54844745af8e3f10917d26"
 "judge.user.md" = "41fabb59ec18e5952fde0d0f98b168ae68346a7d79af8153685b8914e14beeee"
 "mc_solver.system.md" = "8c49574962e5fcdb7a2318416be10c9b4efb1ac5ae363825bf670472e0860590"
 "mc_solver.user.md" = "1d5a5b8088f69647e57322adbf842ed6ca0f911451f7a85377c6e55f969f97e9"

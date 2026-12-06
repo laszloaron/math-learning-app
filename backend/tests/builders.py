@@ -89,10 +89,14 @@ async def ready_video(container: AppContainer, topic_id: int) -> int:
         video_id = video.id
         await w.commit()
     path = await container.media.write_file(video_id, "video.mp4", b"fake-mp4")
+    srt = await container.media.write_file(
+        video_id, "video.srt", b"1\n00:00:00,000 --> 00:00:01,000\nHi\n"
+    )
     async with container.uow.write() as w:
         row = await w.videos.get_for_job(video_id)
         assert row is not None
         row.file_path = path
+        row.srt_path = srt
         await w.commit()
     return video_id
 

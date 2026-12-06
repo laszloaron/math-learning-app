@@ -37,8 +37,11 @@ from app.services.models import ModelService
 log = logging.getLogger(__name__)
 
 EXPLANATION_FAILED = "The explanation failed. Retry the video once the explanation is shown."
-VIDEO_FILE = "video.mp4"
+VIDEO_FILE = "video.mp4"  # the files in the video's media folder
 SRT_FILE = "video.srt"
+# The names in the public URLs (`GET /media/videos/{id}/{name}`, the router's `Literal`). The
+# subtitles URL used the file name `video.srt`, which the route refuses (joint run, item 5).
+MEDIA_NAMES = {"video.mp4": "file_path", "subtitles.srt": "srt_path"}
 
 
 def busy_message(title: str) -> str:
@@ -110,9 +113,9 @@ class VideoService:
             duration_s=video.duration_s,
             created_at=video.created_at,
             error=error,
-            url=f"/media/videos/{video.id}/{VIDEO_FILE}" if ready else None,
+            url=f"/media/videos/{video.id}/video.mp4" if ready else None,
             subtitles_url=(
-                f"/media/videos/{video.id}/{SRT_FILE}" if ready and video.srt_path else None
+                f"/media/videos/{video.id}/subtitles.srt" if ready and video.srt_path else None
             ),
         )
 
@@ -122,7 +125,8 @@ class VideoService:
             video = await uow.videos.get(user_id, video_id)
         if video is None or video.status != VideoStatus.READY:
             raise NotFound("No such video.")
-        path = {VIDEO_FILE: video.file_path, SRT_FILE: video.srt_path}.get(name)
+        column = MEDIA_NAMES.get(name)
+        path: str | None = getattr(video, column) if column else None
         if path is None:
             raise NotFound("No such file.")
         return path

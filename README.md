@@ -6,7 +6,7 @@ Learn the math behind machine learning: pick a topic and get a written explanati
 - **Your own API key:** you add your own OpenAI API key in the settings, and every generation is paid from your account. Use a separate key with a spending limit.
 - **You choose the models:** each generation panel has a model dropdown.
 
-**Status:** steps 1–3 of [docs/implementation-plan.md](docs/implementation-plan.md) done and tested (chassis, llm-shim, sandbox). Step 4 (backend) is written; its test suite, the stack start and the admin CLI are tested, the runs against the LLM shim are open (joint test list in the plan). The frontend is still chassis only.
+**Status:** steps 1–3 of [docs/implementation-plan.md](docs/implementation-plan.md) done and tested (chassis, llm-shim, sandbox). Step 4 (backend) is written; its test suite, the stack, the admin CLI and a manual run against the LLM shim and the explanation evaluation set are tested; prompt tuning is open (joint test list in the plan). The frontend is still chassis only.
 
 ## Layout
 
