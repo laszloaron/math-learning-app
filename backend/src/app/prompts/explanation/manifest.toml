@@ -1,9 +1,9 @@
 # Prompt version and template hashes (backend.md §6.5 "Prompts").
 # Change a template → bump `version` and update its hash; tests/test_prompts.py checks it.
-version = "explanation-1"
+version = "explanation-2"
 
 [hashes]
-"detail_from_the_beginning.md" = "85f532c414a6588df7aa6ed243ce22e2e23ef37684309baff59c99c87e94a156"
+"detail_from_the_beginning.md" = "f08e5e6a4c281175bcc17ba51bb7bfbc07a5102b2e53839a44152ba38a75277a"
 "detail_refresh.md" = "0a11d10ace2bc6019439eb33871f99e8c33f9d09b5d7beae27189607b79557da"
 "extract.system.md" = "995b4321129b9ea59680e057ceff3033abf6bca12ede9011b936cfcd65600628"
 "extract.user.md" = "b4b0a9bb38d028128843598e1e2ca33e4129d531c5d1879b544ecea479de640e"

@@ -5,7 +5,7 @@ import json
 
 from app.domain.errors import JobFailed
 from app.llm.types import LLM
-from app.pipelines.video.checks import StoryboardChecker
+from app.pipelines.video.checks import StoryboardChecker, fit_narration
 from app.pipelines.video.plan import VideoInput, VideoPlan
 from app.pipelines.video.state import SceneDescription, SceneObject
 from app.prompts.library import PromptLibrary
@@ -54,6 +54,8 @@ class SceneDescriber:
         )
         description = await llm.generate_structured(prompt, SceneDescription)
         for attempt in range(STORYBOARD_RETRIES + 1):
+            # Code fits fast narration first; the retry shows the model the fitted durations.
+            description = fit_narration(description)
             errors = await self.checker.check(description, start, entry)
             if not errors:
                 return description

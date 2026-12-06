@@ -1,4 +1,4 @@
-From the beginning: the learner has not studied this topic, or wants a full explanation. Target length: 1200–2500 words.
+From the beginning: the learner has not studied this topic, or wants a full explanation. Target length: 900–1800 words.
 
 ## Intuition
 What problem the concept solves and the core idea, with little notation. Use an analogy or a geometric picture where it helps.

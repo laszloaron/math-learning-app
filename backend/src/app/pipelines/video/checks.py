@@ -1,9 +1,11 @@
 """Code checks of the video pipeline (docs/video-pipeline.md steps 2 and 3).
 
 `StoryboardChecker` (step 2): ids, allowed values (the schema's enums), at most 8 objects on
-screen, step and scene durations, narration speed and no LaTeX in it, every formula compiles
-(one `/manim/render-latex` call for the whole storyboard), plus the sandbox's size limits so a
-storyboard it would refuse never reaches it.
+screen, step and scene durations, narration that fits its step and has no LaTeX, every formula
+compiles (one `/manim/render-latex` call for the whole storyboard), plus the sandbox's size
+limits so a storyboard it would refuse never reaches it. Before the checks, `fit_narration`
+lengthens a step whose narration is too fast for it, so only a scene that still doesn't fit goes
+back to the model.
 
 `CodeChecker` (step 3): `ast.parse`, only the allowed imports, exactly one `GeneratedScene`
 class, `self.step(k)` for k = 0..n-1 in order. `extract_code` takes the single ```python block.
@@ -21,7 +23,11 @@ from app.sandbox.client import SandboxClient
 MAX_OBJECTS = 8
 MIN_STEP_S, MAX_STEP_S = 1.5, 10.0
 DURATION_TOLERANCE = 0.10
-WORDS_PER_S = 2.5
+# Narration pace: the prompt asks for 2-3 words per second (a human speaks faster or slower
+# within that). Code tolerates 0.5 more before it lengthens a step; a slower step is never
+# rejected, it just shows its animation longer.
+MAX_WORDS_PER_S = 3.5
+PACE_STEP_S = 0.5  # a lengthened step is rounded up to this
 MAX_STEPS = 40
 MAX_ID = 64
 MAX_CONTENT = 2000
@@ -41,6 +47,19 @@ def _objects(description: SceneDescription, start: list[SceneObject]) -> list[Sc
     for step in description.steps:
         found += step.add
     return found
+
+
+def fit_narration(description: SceneDescription) -> SceneDescription:
+    """Lengthen every step whose narration is faster than `MAX_WORDS_PER_S`, to the next
+    `PACE_STEP_S` (at most `MAX_STEP_S`). The scene total is checked afterwards."""
+    steps = []
+    for step in description.steps:
+        needed = len(step.narration.split()) / MAX_WORDS_PER_S
+        if needed > step.duration:
+            fitted = math.ceil(needed / PACE_STEP_S - 1e-9) * PACE_STEP_S
+            step = step.model_copy(update={"duration": min(fitted, MAX_STEP_S)})
+        steps.append(step)
+    return description.model_copy(update={"steps": steps})
 
 
 class StoryboardChecker:
@@ -81,11 +100,11 @@ class StoryboardChecker:
                     f"{MIN_STEP_S:g}-{MAX_STEP_S:g} s."
                 )
             words = len(step.narration.split())
-            fit = math.floor(WORDS_PER_S * step.duration)
+            fit = math.floor(MAX_WORDS_PER_S * step.duration + 1e-9)
             if words > fit:
                 errors.append(
                     f"Step {k}: {words} words of narration in {step.duration:g} s; "
-                    f"at most {fit} fit."
+                    f"at most {fit} fit. Shorten the narration or split the step."
                 )
             if not step.narration.strip():
                 errors.append(f"Step {k} has no narration.")
@@ -101,9 +120,12 @@ class StoryboardChecker:
         total = sum(s.duration for s in steps)
         target = plan_entry.target_duration
         if abs(total - target) > DURATION_TOLERANCE * target:
+            fix = (
+                "shorten the narration or drop steps" if total > target else "add or lengthen steps"
+            )
             errors.append(
                 f"The step durations add up to {total:g} s; the scene's target is {target} s "
-                f"(within {int(DURATION_TOLERANCE * 100)}%)."
+                f"(within {int(DURATION_TOLERANCE * 100)}%): {fix}."
             )
         try:
             states = StateTracker.apply(start, steps)

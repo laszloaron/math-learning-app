@@ -26,7 +26,7 @@ Every object has:
 
 # Steps
 A scene is a list of steps. A step is one beat: one sentence of narration and the animation that goes with it. For each step:
-- narration: the subtitle during this step. Plain English, no LaTeX: write "lambda", "v transpose", "x squared"; simple names like "v", "A", "2 by 2" are fine. At most 2.5 words per second of the step's duration. Speak to the learner and point at the screen ("the orange arrow").
+- narration: the subtitle during this step. Plain English, no LaTeX: write "lambda", "v transpose", "x squared"; simple names like "v", "A", "2 by 2" are fine. Pace: 2 to 3 words per second of the step's duration, like a calm teacher (3 s: 6-9 words; 4 s: 8-12; 5 s: 10-15; 8 s: 16-24). Speak to the learner and point at the screen ("the orange arrow").
 - duration: seconds, from 1.5 to 10.
 - add: new objects, fully described.
 - change: objects already on screen that change, by id, with only the fields that change. Moving, recoloring and turning a formula into another formula are changes.

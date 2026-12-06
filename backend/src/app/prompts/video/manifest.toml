@@ -1,6 +1,6 @@
 # Prompt version and template hashes (backend.md §6.5 "Prompts").
 # Change a template → bump `version` and update its hash; tests/test_prompts.py checks it.
-version = "video-1"
+version = "video-2"
 
 [hashes]
 "code.system.md" = "f28ee87e8a3023dc62c31c3d425cf1c321297799026c7e2ff213d72409fd1016"
@@ -11,5 +11,5 @@ version = "video-1"
 "plan.system.md" = "51c2332197b20d9d7296b1fae69a9c12378204f3b27735d7770b4622c0e3ee0c"
 "plan.user.md" = "aff3579db6d34dcda0da040fef14e604da9310caefc2df0c294f94d1a8517fac"
 "retry.user.md" = "3239239b10b255721b6065ee68bbc97564a29b22333017d597f284bcd4112396"
-"storyboard.system.md" = "05edfae723d8676b220de8548e67e09d67ea55b6cfcc70e0e20dedcec66457db"
+"storyboard.system.md" = "60f034ae839c49e5caa5155fbaea9878d0f25e1cf4046d25d043a721fcbb61f7"
 "storyboard.user.md" = "90de67b1499f873e60582053f8dbf9cd60bb0a48a9343bdda5ea794c2ddd77c9"

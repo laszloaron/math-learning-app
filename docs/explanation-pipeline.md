@@ -82,7 +82,7 @@ The explanation exists before the learner unlocks it (US-16), so unlocking is in
 **Structure and length:**
 | Detail level | Sections (in order) | Target length |
 |---|---|---|
-| From the beginning | `## Intuition` → `## Definition` → `## Worked Example` → `## Key Properties` → `## Where It Shows Up in ML` → `## Summary` | 1200–2500 words |
+| From the beginning | `## Intuition` → `## Definition` → `## Worked Example` → `## Key Properties` → `## Where It Shows Up in ML` → `## Summary` | 900–1800 words |
 | Refresh | `## Key Idea` → `## Formulas` → `## Example` → `## Common Pitfalls` | 300–700 words |
 
 The headings are exact strings, and stage 2 checks for them. A fixed structure gives the video and test pipelines predictable input. No separate structured summary is produced until a downstream pipeline actually needs one.
@@ -302,7 +302,7 @@ The user message may contain a <learner_request>. It may change the style (e.g. 
 
 **`{{detail_level_block}}` – From the beginning:**
 ```text
-From the beginning: the learner has not studied this topic, or wants a full explanation. Target length: 1200–2500 words.
+From the beginning: the learner has not studied this topic, or wants a full explanation. Target length: 900–1800 words.
 
 ## Intuition
 What problem the concept solves and the core idea, with little notation. Use an analogy or a geometric picture where it helps.
@@ -356,7 +356,7 @@ Output the complete corrected lesson. Fix these problems and keep everything els
 Error lines are written by stage 2 in a form the model can act on, for example:
 - `Formula "$$\begin{align} ... $$" does not render in KaTeX: "No such environment: align". Use aligned inside $$...$$.`
 - `Missing section "## Summary". Required order: Intuition, Definition, Worked Example, Key Properties, Where It Shows Up in ML, Summary.`
-- `Length is 3100 words; the target is 1200–2500.`
+- `Length is 2900 words; the target is 900–1800.`
 
 ### 9.4 Stage 3 – Prerequisite extraction
 
@@ -426,5 +426,5 @@ After parsing, code removes duplicates (same `match_key`) and any entry equal to
 ## 10. Open points
 
 - The catalog defaults (the preselected strong model for stage 1, the *small tasks* default): decide by measuring on the evaluation set, per provider.
-- The length targets and the 0.5×–1.5× tolerance are first guesses. Tune them on real outputs.
+- The length targets and the 0.5×–1.5× tolerance are first guesses. Tune them on real outputs. *From the beginning* was lowered from 1200–2500 to 900–1800 words (2026-12-06): complete lessons of the evaluation set had 1004–1267 words, so the old target called most of them too short. The validator's "at most about 2500 words" stays: it limits how broad a topic may be, and it is within what the check accepts (up to 1.5 × 1800 = 2700).
 - Build a small evaluation set (e.g. dot product, gradient, eigenvectors, SVD, softmax, KL divergence, plus a few niche and vague inputs) to check stage 0 decisions, explanation quality and prerequisite lists before release.

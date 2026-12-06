@@ -41,4 +41,4 @@ FastAPI app: the public API, LLM pipelines, background jobs, SQLite, accounts an
 - Choices made while implementing: backend.md §11.
 
 ## Status
-Step 4 written (2026-12-06): every table, view, service and endpoint of backend.md / architecture.md §6; static checks clean; `uv run pytest` 197 passed; stack, CLI and the manual run against the shim tested. Open: job times (item 7) and the prompt findings of item 6 (joint test list in docs/implementation-plan.md).
+Step 4 written (2026-12-06): every table, view, service and endpoint of backend.md / architecture.md §6; static checks clean; `uv run pytest` 203 passed; stack, CLI and the manual run against the shim tested. Job limits and times measured under load (item 7, all fit); the storyboard pace window (item 6) is confirmed with one video (joint test list in docs/implementation-plan.md).

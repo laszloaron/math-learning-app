@@ -35,7 +35,7 @@ SECTIONS: dict[DetailLevel, list[str]] = {
     DetailLevel.REFRESH: ["Key Idea", "Formulas", "Example", "Common Pitfalls"],
 }
 TARGET_WORDS: dict[DetailLevel, tuple[int, int]] = {
-    DetailLevel.FROM_THE_BEGINNING: (1200, 2500),
+    DetailLevel.FROM_THE_BEGINNING: (900, 1800),
     DetailLevel.REFRESH: (300, 700),
 }
 LENGTH_TOLERANCE = (0.5, 1.5)
