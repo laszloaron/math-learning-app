@@ -414,10 +414,22 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
   - **The API client kept the `fetch` of module load** (openapi-fetch stores `globalThis.fetch` at `createClient`). The client is imported before MSW starts, so its requests went to the real network (`localhost:3000`, where nothing listens) and every call became "The server is not reachable" → `fetch: (request) => globalThis.fetch(request)` in `api/client.ts`.
   - **A tooltip changed the element tree when its hint came or went** (a wrapper span vs. the bare child), so React replaced the button: an LLM button becoming enabled was a new element and would lose focus → `Tooltip` keeps the same tree and only sets `tabIndex` and the content while there is a hint (frontend.md §6.1). Every `Tooltip` now needs the `TooltipProvider` (the app has it at the root; the two dialog tests got it as `wrapper`).
   - Test-only: Testing Library's `waitFor` waits on the faked `setTimeout` under Vitest's fake timers and hangs → `vi.waitFor` in `answers.test.tsx`.
-- [ ] `npm run build` and the `web` image; the app mounts under the Caddy CSP in a real browser (open from step 1).
-  - 2026-12-07: `npm run build` and `docker compose build web` pass. The browser check under the Caddy CSP is still open.
+- [x] `npm run build` and the `web` image; the app mounts under the Caddy CSP in a real browser (open from step 1).
+  - 2026-12-07: `npm run build` and `docker compose build web` pass. The user used the app through Caddy (`localhost:8080`, same CSP) with topics, Q&A, tests and a video; no CSP problem.
   - Warning: the main chunk is 1,069 kB (326 kB gzip), over Vite's 500 kB limit. The lazy pages are only 0.2–1.5 kB each, because `AppShell` (always loaded) imports the features statically. KaTeX and the markdown pipeline are probably most of the chunk. Not changed yet: whether to load `MathMarkdown` lazily is decided with the user.
 - [ ] User-story walkthrough in the browser on the dev stack with the shim (one learner, then a second for isolation): every Must and Should story of user_stories.md, using the checklist in 5.9. Also: three columns at ≥ 1024 px and sheets below; keyboard only (skip link, focus rings, dialogs, menus); formulas in explanations, chat and tests render (KaTeX next to the backend's check); a practice test survives a reload as *Continue*; an exam asks on reload and is evaluated after leaving; the video plays, seeks and downloads; SSE: busy signs and the "video ready" toast without a reload; stopping the backend shows "Server not reachable", and the page catches up after it returns.
+  - 2026-12-07, first pass by the user: everything worked except **Cancel generation** of a video. No `POST /api/videos/{id}/cancel` reached the backend; a component test of `VideoMenu` (`VideoMenu.test.tsx`) does send it, so the cause is on the real page. Open until reproduced with the browser console.
+  - With a real OpenAI key, topic validation got `rate_limited` on every attempt (not `insufficient_quota`): probably a Free-tier account. The backend doesn't log the provider's error text yet, so the exact limit is unknown.
 - [ ] `npm audit` before release (0 findings on 2026-12-06, with the `postcss-selector-parser` override).
+
+**Joint testing item 4 – local production run** (2026-12-07)
+- [x] `docker compose -p mla-prod up -d --build` with `APP_ENV=production`, `SITE_ADDRESS=localhost`. The separate project name gives separate volumes, so the dev data is untouched. All three containers healthy.
+  - `http://` → 308 to `https://`; Caddy serves `localhost` with its internal CA (the browser warns once).
+  - Security headers and CSP present; SPA fallback (`/topics/1` → 200); `/api/docs` and `/api/openapi.json` 404.
+  - Session cookie `HttpOnly; Secure; SameSite=strict`; `/media/*` without a session 401.
+  - Providers only `openai`; saving a `claude-shim` key → 422 "Unknown provider".
+  - The sandbox has no internet (`Network is unreachable`).
+  - A probe account `probe` was created for the cookie check and is still there. `delete-user` asks for the username to be typed, and Claude wasn't allowed to pipe it; delete it by hand.
+- [ ] The user logs in through the browser at `https://localhost` and uses it with an OpenAI key.
 
 **Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.

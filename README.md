@@ -17,7 +17,7 @@ Learn the math behind machine learning: pick a topic and get a written explanati
 | [sandbox/](sandbox/) | Runs all generated code (Manim, numerical solutions); no internet | `sandbox` container |
 | [llm-shim/](llm-shim/) | Dev only: OpenAI-compatible wrapper around the Claude Code CLI | the developer's machine |
 
-Each folder has an `AGENTS.md` with its rules and the doc sections to read. Design docs: [docs/](docs/), starting with [docs/architecture.md](docs/architecture.md).
+Each folder has an `AGENTS.md` with its rules and the doc sections to read. Design docs: [docs/](docs/), starting with [docs/architecture.md](docs/architecture.md). How the app was built with AI agents, and the lessons learned: [docs/experience.md](docs/experience.md).
 
 ## Development
 
