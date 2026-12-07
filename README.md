@@ -6,7 +6,12 @@ Learn the math behind machine learning: pick a topic and get a written explanati
 - **Your own API key:** you add your own OpenAI API key in the settings, and every generation is paid from your account. Use a separate key with a spending limit.
 - **You choose the models:** each generation panel has a model dropdown.
 
-**Status:** steps 1–3 of [docs/implementation-plan.md](docs/implementation-plan.md) done and tested (chassis, llm-shim, sandbox). Step 4 (backend) is written; its test suite, the stack, the admin CLI and a manual run against the LLM shim and the explanation evaluation set are tested; prompt tuning is open (joint test list in the plan). Step 5 (frontend) is written; its test suite, `npm run build` and the `web` image pass. The browser walkthrough is open.
+## Main features
+
+- **New topic:** give a topic title and a detail level (*Refresh* or *From the beginning*); the app checks the topic (and asks you to clarify a vague one), then lists its prerequisites. Once you mark them as known or learn them as their own topics, the written explanation (Markdown with LaTeX math) is unlocked.
+- **Video:** an optional short Manim video for the topic. The LLM plans a storyboard, writes the code scene by scene, and the sandbox renders it, retrying a scene on errors; the finished video has subtitles, and you can keep working while it is generated.
+- **Test:** choose the question types (multiple choice, numerical, theoretical) and the mode: *Practice* (open next to the topic) or *Exam* (everything else hidden). Numerical answer keys are checked by running code in the sandbox, and every answer is graded as correct or wrong (theoretical ones by the LLM); *Explain* on a question asks about it in the Q&A panel.
+- **Ask:** a side chat per topic for questions about the explanation. If an answer would build on concepts you may not know, it first lists them, so you can open them as new topics or just continue.
 
 ## Layout
 
@@ -30,7 +35,7 @@ Each folder has an `AGENTS.md` with its rules and the doc sections to read. Desi
 
 Details (the dev learner's `claude-shim` key, OpenAI keys in dev, Windows file watching): [docs/architecture.md](docs/architecture.md) §9.
 
-## Production
+## Production (Original plan)
 
 On the VPS: `cp .env.example .env`, set `SITE_ADDRESS` and `APP_ENCRYPTION_KEY`, then `docker compose up -d --build`. `APP_ENV` defaults to `production`. Full steps, admin commands and backups: [docs/architecture.md](docs/architecture.md) §9. Release only after the joint local testing ([docs/implementation-plan.md](docs/implementation-plan.md)).
 
