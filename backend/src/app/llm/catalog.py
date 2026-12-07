@@ -18,6 +18,7 @@ class ProviderConfig:
     id: str
     base_url: str
     dev_only: bool = False
+    label: str = ""  # shown in the settings' provider choice; the id when empty
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ class ModelCatalog:
             base_url = str(raw["base_url"])
             if base_url == "settings:claude_shim_base_url":
                 base_url = shim_base_url
-            providers[pid] = ProviderConfig(pid, base_url, dev_only)
+            providers[pid] = ProviderConfig(pid, base_url, dev_only, str(raw.get("label", pid)))
         models = [
             ModelInfo(
                 id=str(m["id"]),

@@ -30,4 +30,4 @@ React + TypeScript + Vite single-page app: the three-panel learning UI, the exam
 - Never `window.confirm`: use `ConfirmDialog`.
 
 ## Status
-Chassis only (implementation-plan step 1): tooling, Tailwind tokens, placeholder page, empty folder tree, Dockerfile + Caddyfile. TypeScript is pinned to 5.9 (openapi-typescript and typescript-eslint don't support 6+ yet), ESLint to 9 (eslint-plugin-import).
+Step 5 in progress (implementation-plan): 5.1–5.9 written and reviewed (API client and types from `backend/openapi.json`, primitives, router and guards, auth, settings, LLM status, SSE, topics, prerequisites, breadcrumb, Q&A panel, tests and exam, video, accessibility polish); test suite run 2026-12-07: 73 passed after 2 code fixes; next: the build and the browser walkthrough (implementation-plan "Step 5 – frontend" items). TypeScript is pinned to 5.9 (openapi-typescript and typescript-eslint don't support 6+ yet), ESLint to 9 (eslint-plugin-import).

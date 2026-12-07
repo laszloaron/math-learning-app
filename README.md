@@ -6,7 +6,7 @@ Learn the math behind machine learning: pick a topic and get a written explanati
 - **Your own API key:** you add your own OpenAI API key in the settings, and every generation is paid from your account. Use a separate key with a spending limit.
 - **You choose the models:** each generation panel has a model dropdown.
 
-**Status:** steps 1–3 of [docs/implementation-plan.md](docs/implementation-plan.md) done and tested (chassis, llm-shim, sandbox). Step 4 (backend) is written; its test suite, the stack, the admin CLI and a manual run against the LLM shim and the explanation evaluation set are tested; prompt tuning is open (joint test list in the plan). The frontend is still chassis only.
+**Status:** steps 1–3 of [docs/implementation-plan.md](docs/implementation-plan.md) done and tested (chassis, llm-shim, sandbox). Step 4 (backend) is written; its test suite, the stack, the admin CLI and a manual run against the LLM shim and the explanation evaluation set are tested; prompt tuning is open (joint test list in the plan). Step 5 (frontend) is written; its test suite, `npm run build` and the `web` image pass. The browser walkthrough is open.
 
 ## Layout
 
@@ -26,6 +26,7 @@ Each folder has an `AGENTS.md` with its rules and the doc sections to read. Desi
 3. Start the stack: `docker compose -f compose.yaml -f compose.dev.yaml up --build`.
    - Backend with `uvicorn --reload` on `127.0.0.1:8000`, sandbox, and the built `web` on `127.0.0.1:8080`.
 4. Frontend with hot reload: `cd frontend && npm install && npm run dev` (Vite proxies `/api` and `/media` to `localhost:8000`).
+5. Stop docker with `docker compose -f compose.yaml -f compose.dev.yaml down` 
 
 Details (the dev learner's `claude-shim` key, OpenAI keys in dev, Windows file watching): [docs/architecture.md](docs/architecture.md) §9.
 

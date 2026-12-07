@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api.schemas.common import ModelId, Request
 from app.db.models import User
+from app.domain.enums import LLMStatus
 from app.llm.catalog import ModelInfo
 from app.services.account import KeyInfo, SettingsView
 from app.services.models import Available
@@ -56,6 +57,11 @@ class KeyOut(BaseModel):
         return cls(provider=key.provider, last4=key.last4, verified_at=key.verified_at)
 
 
+class ProviderOut(BaseModel):
+    id: str
+    label: str
+
+
 class SettingsOut(BaseModel):
     small_tasks_model: str | None
     checking_model: str | None
@@ -63,6 +69,7 @@ class SettingsOut(BaseModel):
     checking_default: str | None
     last_models: dict[str, str]
     key: KeyOut | None
+    providers: list[ProviderOut]  # the providers a key can be saved for (US-43)
 
     @classmethod
     def of(cls, view: SettingsView) -> "SettingsOut":
@@ -73,6 +80,7 @@ class SettingsOut(BaseModel):
             checking_default=view.checking_default,
             last_models=view.last_models,
             key=KeyOut.of(view.key) if view.key else None,
+            providers=[ProviderOut(id=pid, label=label) for pid, label in view.providers],
         )
 
 
@@ -126,4 +134,4 @@ class ModelsOut(BaseModel):
 
 
 class LLMStatusOut(BaseModel):
-    status: str
+    status: LLMStatus

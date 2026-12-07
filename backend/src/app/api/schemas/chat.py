@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.api.schemas.common import MAX_PROMPT, ModelId, Request
+from app.domain.enums import ChatKind, ChatRole, ChatStatus
 from app.services.chat import ChatMessageView, ChatView
 
 
@@ -23,9 +24,9 @@ class ChatConceptOut(BaseModel):
 
 class ChatMessageOut(BaseModel):
     id: int
-    role: str
-    kind: str
-    status: str
+    role: ChatRole
+    kind: ChatKind
+    status: ChatStatus
     text: str
     created_at: datetime
     reply_to_id: int | None
@@ -36,9 +37,9 @@ class ChatMessageOut(BaseModel):
     def of(cls, m: ChatMessageView) -> "ChatMessageOut":
         return cls(
             id=m.id,
-            role=m.role,
-            kind=m.kind,
-            status=m.status,
+            role=ChatRole(m.role),
+            kind=ChatKind(m.kind),
+            status=ChatStatus(m.status),
             text=m.text,
             created_at=m.created_at,
             reply_to_id=m.reply_to_id,

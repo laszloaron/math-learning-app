@@ -189,3 +189,19 @@ async def test_the_media_urls_of_a_ready_video_are_served(
         assert response.status_code == 200, url
     ranged = await client.get(video["url"], headers={"Range": "bytes=0-3"})
     assert ranged.status_code == 206 and ranged.content == b"fake"
+
+
+async def test_settings_list_the_enabled_providers(
+    client: httpx.AsyncClient, container: AppContainer
+) -> None:
+    # The settings' key form offers these (US-43); the dev shim only with ENABLE_DEV_SHIM.
+    await make_user(container)
+    await login(client, "alice")
+    settings = (await client.get("/api/me/settings")).json()
+    expected = [
+        {"id": p.id, "label": p.label or p.id} for p in container.catalog.providers.values()
+    ]
+    assert settings["providers"] == expected
+    assert {"id": "openai", "label": "OpenAI"} in settings["providers"]
+    shim = {"id": "claude-shim", "label": "Claude (dev shim)"}
+    assert (shim in settings["providers"]) == container.settings.enable_dev_shim

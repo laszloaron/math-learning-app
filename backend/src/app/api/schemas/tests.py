@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from app.api.schemas.common import MAX_PROMPT, ModelId, Prompt, Request
 from app.db.models import TestAnswer
 from app.db.views import TestQuestionPublic
-from app.domain.enums import Difficulty, QuestionType, TestMode
+from app.domain.enums import Difficulty, QuestionType, TestMode, TestStatus
 from app.services.tests import (
     AnswerUpdate,
     ResultItem,
@@ -61,9 +61,9 @@ class TestItemOut(BaseModel):
 
     id: int
     topic_id: int
-    mode: str
-    difficulty: str
-    status: str
+    mode: TestMode
+    difficulty: Difficulty
+    status: TestStatus
     score: int | None
     created_at: datetime
     answered_count: int
@@ -75,9 +75,9 @@ class TestItemOut(BaseModel):
         return cls(
             id=s.id,
             topic_id=s.topic_id,
-            mode=s.mode,
-            difficulty=s.difficulty,
-            status=s.status,
+            mode=TestMode(s.mode),
+            difficulty=Difficulty(s.difficulty),
+            status=TestStatus(s.status),
             score=s.score,
             created_at=s.created_at,
             answered_count=s.answered_count,
@@ -88,14 +88,16 @@ class TestItemOut(BaseModel):
 class PublicQuestionOut(BaseModel):
     id: int
     position: int
-    type: str
+    type: QuestionType
     stem: str
     options: list[str] | None
 
     @classmethod
     def of(cls, q: TestQuestionPublic) -> "PublicQuestionOut":
         options: Any = json.loads(q.options) if q.options else None
-        return cls(id=q.id, position=q.position, type=q.type, stem=q.stem, options=options)
+        return cls(
+            id=q.id, position=q.position, type=QuestionType(q.type), stem=q.stem, options=options
+        )
 
 
 class SavedAnswerOut(BaseModel):
@@ -115,8 +117,8 @@ class TestForTakingOut(BaseModel):
 
     id: int
     topic_id: int
-    mode: str
-    status: str
+    mode: TestMode
+    status: TestStatus
     questions: list[PublicQuestionOut]
     answers: list[SavedAnswerOut]
 
@@ -125,8 +127,8 @@ class TestForTakingOut(BaseModel):
         return cls(
             id=t.id,
             topic_id=t.topic_id,
-            mode=t.mode,
-            status=t.status,
+            mode=TestMode(t.mode),
+            status=TestStatus(t.status),
             questions=[PublicQuestionOut.of(q) for q in t.questions],
             answers=[SavedAnswerOut.of(a) for a in t.answers.values()],
         )
@@ -135,7 +137,7 @@ class TestForTakingOut(BaseModel):
 class ResultItemOut(BaseModel):
     question_id: int
     position: int
-    type: str
+    type: QuestionType
     stem: str
     options: list[str] | None
     answer: str
@@ -168,8 +170,8 @@ class TestResultOut(BaseModel):
 
     id: int
     topic_id: int
-    mode: str
-    difficulty: str
+    mode: TestMode
+    difficulty: Difficulty
     score: int
     evaluated_at: datetime | None
     items: list[ResultItemOut]
@@ -179,8 +181,8 @@ class TestResultOut(BaseModel):
         return cls(
             id=r.id,
             topic_id=r.topic_id,
-            mode=r.mode,
-            difficulty=r.difficulty,
+            mode=TestMode(r.mode),
+            difficulty=Difficulty(r.difficulty),
             score=r.score,
             evaluated_at=r.evaluated_at,
             items=[ResultItemOut.of(i) for i in r.items],

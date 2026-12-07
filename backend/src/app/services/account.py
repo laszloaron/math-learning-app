@@ -43,6 +43,7 @@ class SettingsView:
     small_tasks_default: str | None
     checking_default: str | None
     key: KeyInfo | None
+    providers: list[tuple[str, str]]  # (id, label) of the enabled providers, for the key form
 
 
 class AccountService:
@@ -184,7 +185,8 @@ class AccountService:
                 small = None
             if checking and self.catalog.get(key.provider, checking) is None:
                 checking = None
-        return SettingsView(small, checking, last, default, default, key)
+        providers = [(p.id, p.label or p.id) for p in self.catalog.providers.values()]
+        return SettingsView(small, checking, last, default, default, key, providers)
 
     async def update_settings(
         self, user_id: int, small_tasks_model: str | None, checking_model: str | None

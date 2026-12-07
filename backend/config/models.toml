@@ -21,10 +21,12 @@
 #                       call's cost_usd is then null (backend.md §3.8). Never guess a price.
 
 [providers.openai]
+label = "OpenAI"
 base_url = "https://api.openai.com/v1"
 key = "learner"           # the learner's own key
 
 [providers.claude-shim]
+label = "Claude (dev shim)"
 # Dev only: enabled by ENABLE_DEV_SHIM=true; the base_url comes from the backend's
 # CLAUDE_SHIM_BASE_URL setting (llm-shim.md, architecture.md §5).
 base_url = "settings:claude_shim_base_url"

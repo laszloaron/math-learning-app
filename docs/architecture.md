@@ -276,7 +276,7 @@ REST + JSON under `/api`. FastAPI's OpenAPI schema is the contract; the frontend
 | Area | Endpoints |
 |---|---|
 | Auth | `GET /api/auth/invites/{code}` (check an invite before showing the form), `POST /api/auth/register` (with invite code), `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
-| Account | `PUT /api/me/api-key`, `DELETE /api/me/api-key`, `GET/PATCH /api/me/settings` (default helper models), `DELETE /api/me` (delete the account, with the password) |
+| Account | `PUT /api/me/api-key`, `DELETE /api/me/api-key`, `GET/PATCH /api/me/settings` (default helper models; also the enabled `providers` a key can be saved for, so the dev shim appears only with `ENABLE_DEV_SHIM`), `DELETE /api/me` (delete the account, with the password) |
 | Models | `GET /api/models` (catalog models available with the learner's key, grouped by tier) |
 | Topics | `GET/POST /api/topics` (`POST` runs stage 0 first, see below), `GET/PATCH/DELETE /api/topics/{id}`, `GET /api/topics/{id}/delete-impact`, `POST /api/topics/{id}/retry`, `POST /api/topics/{id}/unlock`, `GET /api/topics/suggestions` |
 | Prerequisites | `POST /api/topics/{id}/prerequisites/{pid}/open` (links an existing topic, or returns the prefill for a new one; a `POST`, because linking can unlock the explanation and start a queued video), `PATCH /api/topics/{id}/prerequisites/{pid}` (mark as known) |

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.api.schemas.common import MAX_TOPIC, IdTitle, ModelId, Prompt, Request
 from app.db.views import PrerequisiteView, TopicSummary
-from app.domain.enums import DetailLevel
+from app.domain.enums import DetailLevel, PrerequisiteState, TopicStatus, VideoStatus
 from app.services.topics import OpenResult, TopicDetail
 from app.services.videos import VideoView
 
@@ -38,7 +38,7 @@ class PrerequisiteKnownIn(Request):
 class TopicSummaryOut(BaseModel):
     id: int
     title: str
-    status: str
+    status: TopicStatus
     explanation_unlocked: bool
     created_at: datetime
     explanation_busy: bool
@@ -51,7 +51,7 @@ class TopicSummaryOut(BaseModel):
         return cls(
             id=s.id,
             title=s.title,
-            status=s.status,
+            status=TopicStatus(s.status),
             explanation_unlocked=bool(s.explanation_unlocked),
             created_at=s.created_at,
             explanation_busy=bool(s.explanation_busy),
@@ -66,7 +66,7 @@ class PrerequisiteOut(BaseModel):
     position: int
     title: str
     reason: str
-    state: str  # open | linked | known | covered (v_prerequisite)
+    state: PrerequisiteState  # derived in v_prerequisite (backend.md §4)
     linked_topic_id: int | None
     linked_topic_title: str | None
 
@@ -77,14 +77,14 @@ class PrerequisiteOut(BaseModel):
             position=p.position,
             title=p.title,
             reason=p.reason,
-            state=p.state,
+            state=PrerequisiteState(p.state),
             linked_topic_id=p.linked_topic_id,
             linked_topic_title=p.linked_topic_title,
         )
 
 
 class TopicDetailOut(TopicSummaryOut):
-    detail_level: str
+    detail_level: DetailLevel
     user_prompt: str | None
     model: str
     created_from_topic_id: int | None
@@ -97,7 +97,7 @@ class TopicDetailOut(TopicSummaryOut):
     def from_detail(cls, d: TopicDetail) -> "TopicDetailOut":
         return cls(
             **TopicSummaryOut.of(d.summary).model_dump(),
-            detail_level=d.detail_level,
+            detail_level=DetailLevel(d.detail_level),
             user_prompt=d.user_prompt,
             model=d.model,
             created_from_topic_id=d.created_from_topic_id,
@@ -133,7 +133,7 @@ class OpenPrerequisiteOut(BaseModel):
 class VideoOut(BaseModel):
     id: int
     topic_id: int
-    status: str
+    status: VideoStatus
     user_prompt: str | None
     model: str
     duration_s: float | None
@@ -147,7 +147,7 @@ class VideoOut(BaseModel):
         return cls(
             id=v.id,
             topic_id=v.topic_id,
-            status=v.status,
+            status=VideoStatus(v.status),
             user_prompt=v.user_prompt,
             model=v.model,
             duration_s=v.duration_s,

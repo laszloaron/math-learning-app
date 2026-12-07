@@ -31,7 +31,7 @@
 | `/settings` | `AppShell` (no Q&A panel; a pinned practice test stays, §3) | `SettingsPage` | API key, helper models, delete account (US-43–46) | required |
 | `*` | `PublicLayout` | `NotFoundPage` | | — |
 
-¹ A logged-in learner who opens `/login` or `/register` is sent to `/`.
+¹ A logged-in learner who opens `/login` is sent to `?next=` (only a path inside the app) or `/`; on `/register` to `/settings#api-key`. `PublicOnly` makes this redirect, also right after a successful login or registration: one place decides, so the form and the guard can't race. (A logged-in learner who opens an invite link therefore also lands on the settings.)
 
 - **Prefill through query parameters** (`/topics/new?title=Eigenvectors&from_prerequisite=42`): a prerequisite click (US-14) or a Q&A concept click (US-36) can be reloaded and still links back when generation starts. The page passes `from_prerequisite` / `from_concept` to `POST /api/topics`.
 - **After registration** the learner is sent to `/settings#api-key` (US-40 → US-43).
@@ -79,7 +79,8 @@ createBrowserRouter([
   16rem              minmax(0, 1fr)                       26rem, only if non-empty
 ```
 
-- CSS grid `grid-cols-[16rem_minmax(0,1fr)_auto]`; each column scrolls on its own (`overflow-y-auto`, the page itself doesn't scroll).
+- CSS grid `grid-cols-[16rem_minmax(0,1fr)_26rem]` (the last column only while the right panel has content); each column scrolls on its own (`overflow-y-auto`, the page itself doesn't scroll).
+- **Each panel is mounted once**: as a column at ≥ 1024 px, as a sheet below (`useMediaQuery`), not both hidden by CSS. Two copies would hold two drafts and model choices. The right panel lives in `app/layouts/RightPanel.tsx`; its topic is the `topicId` of the URL.
 - **Right panel:** when both are open (assumption 5), the practice test is on top and the chat below, split 50/50. Each has a header that can collapse it to a title bar. The column disappears when both are closed.
 - **The practice test is pinned:** it stays open while the learner navigates to other topics (US-28: "the rest of the app stays usable"). Its header names its topic. **The Q&A panel follows the topic in the URL** (F4).
 - On `/topics/new`, `/settings` and the result page of another topic, the chat panel is not shown; a pinned practice test still is.
@@ -117,7 +118,9 @@ frontend/
     │   ├── events.ts             # the one SSE connection + event → cache mapping
     │   ├── queryKeys.ts          # query key factory
     │   ├── cn.ts                 # clsx + tailwind-merge
-    │   └── hooks/                # useDebouncedCallback, useInterval, usePageHide
+    │   ├── session.ts            # switchSession (§5.1 auth)
+    │   ├── trail.ts              # breadcrumb trail in location.state (F3, §5.2)
+    │   └── hooks/                # useDebouncedCallback, useInterval, usePageHide, useMediaQuery, useDocumentTitle
     ├── styles/index.css          # Tailwind, @theme tokens, KaTeX CSS, prose tweaks
     └── test/                     # setup, MSW handlers, render helpers
 ```
@@ -141,12 +144,14 @@ export const qk = {
   topics: { all: ["topics"] as const,
             list: () => ["topics", "list"] as const,
             detail: (id: number) => ["topics", id] as const,
-            suggestions: ["topics", "suggestions"] as const },
+            suggestions: ["topics", "suggestions"] as const,
+            deleteImpact: (id: number) => ["topics", id, "delete-impact"] as const },
   videos: (topicId: number) => ["topics", topicId, "videos"] as const,
   tests:  (topicId: number) => ["topics", topicId, "tests"] as const,
   test:   (id: number) => ["tests", id] as const,
   result: (id: number) => ["tests", id, "result"] as const,
   chat:   (topicId: number) => ["topics", topicId, "chat"] as const,
+  invite: (code: string) => ["invite", code] as const,
 };
 ```
 
@@ -156,14 +161,16 @@ Keys under a topic start with `["topics", id]`, so deleting a topic removes all 
 
 | Feature | Queries | Mutations | Notes |
 |---|---|---|---|
-| `auth` | `useMe()` | `useLogin`, `useLogout`, `useRegister`; `useInvite(code)` (query) | Logout and login call `queryClient.clear()`: one learner's cache must never show for the next on the same browser (US-01). |
-| `account` | `useSettings()` | `useSaveApiKey`, `useDeleteApiKey`, `useUpdateSettings`, `useDeleteAccount` | Saving a key updates `llmStatus` from the response. |
+| `auth` | `useMe()` | `useLogin`, `useLogout`, `useRegister`; `useInvite(code)` (query) | Login, register, logout, account deletion and a 401 drop every cached answer (`lib/session.ts` `switchSession`): one learner's cache must never show for the next on the same browser (US-01). `me` is overwritten, not removed: the guards observe it, and an observer of a removed query would not see the change. `useMe` answers `null` on 401. |
+| `account` | `useSettings()` | `useSaveApiKey`, `useDeleteApiKey`, `useUpdateSettings`, `useDeleteAccount` | Saving or removing a key refetches the settings, the models and `llmStatus` (the answer is only the key info; the status also arrives as an `llm.status` event). |
 | `llm` | `useLlmStatus()`, `useModels()` | `useCheckLlmStatus` (*Check again*) | `useLlmStatus` loads `GET /api/llm/status` once; then SSE writes it with `setQueryData` (`staleTime: Infinity`). |
-| `topics` | `useTopics()`, `useTopic(id)`, `useSuggestions()`, `useDeleteImpact(id, {enabled})` | `useCreateTopic`, `useRenameTopic`, `useDeleteTopic`, `useRetryTopic`, `useUnlockTopic` | `useSuggestions`: `staleTime: Infinity`, enabled only when the status is `connected`. It is an LLM call on the learner's key, so it must not run on every visit to `/topics/new`. |
-| `prerequisites` | — | `useOpenPrerequisite` (`POST …/open`, run on click), `useMarkKnown` | |
+| `topics` | `useTopics()`, `useTopic(id)`, `useSuggestions()`, `useDeleteImpact(id, {enabled})` | `useCreateTopic`, `useRenameTopic`, `useDeleteTopic`, `useRetryTopic` | `useSuggestions`: `staleTime: Infinity`, enabled only when the status is `connected`. It is an LLM call on the learner's key, so it must not run on every visit to `/topics/new`. |
+| `prerequisites` | — | `useOpenPrerequisite` (`POST …/open`, run on click), `useMarkKnown`, `useUnlockTopic` | `useUnlockTopic` lives here, not in `topics`: unlocking is Epic 3, and `topics` renders this feature, so the other way round would be an import cycle. |
 | `video` | `useVideos(topicId)` | `useRequestVideo`, `useCancelVideo`, `useRetryVideo` | |
-| `tests` | `useTests(topicId)`, `useTestResult(id)` | `useOpenTest`, `useCreateTest`, `useSaveAnswers`, `useEvaluateTest`, `useRetryTest`, `useExplainQuestion` | `useOpenTest` (`POST /api/tests/{id}/open`) runs once when the test page or panel mounts; it starts the test (`in_progress`, backend.md §6.6) and returns the questions, which `useAnswerDraft` keeps. It is a mutation, not a query, so nothing refetches it: a refetch would reopen the test and must not reset the answers being typed. |
-| `chat` | `useChat(topicId)` | `useAsk`, `useContinue`, `useCloseChat` | |
+| `tests` | `useTests(topicId)`, `useTestResult(id)` | `useOpenTest`, `useCreateTest`, `useEvaluateTest`, `useRetryTest`, `useExplainQuestion`; plain functions `saveAnswers`, `sendHeartbeat`, `sendLeaveBeacon` | `useOpenTest` (`POST /api/tests/{id}/open`) runs once when the test page or panel mounts; it starts the test (`in_progress`, backend.md §6.6) and returns the questions, which `useAnswerDraft` keeps. It is a mutation, not a query, so nothing refetches it: a refetch would reopen the test and must not reset the answers being typed. Saving answers is a plain function, not a mutation: `useAnswerDraft` calls it on its debounce and shows "Saving… / Saved / Not saved" itself, so a failed save doesn't toast on every keystroke. `useEvaluateTest` sends the latest answers in the evaluate call (the backend accepts them there), so no pending save can race it. *Explain* has no dropdown; it uses the model the chat panel would preselect (`useDefaultModel("chat")` in `llm`). |
+| `chat` | `useChat(topicId)` | `useAsk`, `useContinue`, `useRetryQuestion`, `useCloseChat` | Each answers the whole chat, written with `setQueryData`; the answer arrives through `chat.updated`. `useContinue` and `useRetryQuestion` take the learner's question id. |
+
+**A generation that takes a model** (create topic, ask; later video and test) **also invalidates `settings`**: the backend stores the model as the learner's `last_models` choice, and the next `ModelSelect` preselects from it.
 
 **Mutations don't update the cache by hand.** They return the resource, and the hook either writes it with `setQueryData` (same shape) or invalidates the key. SSE invalidates again when the background job changes it. One rule, no optimistic copies of server state. The one exception is answers (§5.2).
 
@@ -172,13 +179,13 @@ Keys under a topic start with `["topics", id]`, so deleting a topic removes all 
 | Hook | Where | Does |
 |---|---|---|
 | `useLlmGate()` | `features/llm` | `{ enabled, hint }` from `useLlmStatus` + the SSE connection state. Every button that starts an LLM call uses it through `LlmGatedButton` (US-39). |
-| `useTrail()` | `features/topics` | Reads the breadcrumb from `location.state.trail` (`{id, title}[]`). Falls back to `topic.lineage`. `navigateWithTrail(to)` appends the current topic. A click in the sidebar starts a new trail (F3). |
+| `useTrail(lineage)`, `useNavigateWithTrail()`, `useCarryTrail()` | `lib/trail.ts` | Reads the breadcrumb from `location.state.trail` (`{id, title}[]`, without the current topic). Falls back to `topic.lineage`. `navigateWithTrail(to, current, targetId?)` appends the current topic and cuts the trail where the target already is (no loops); `useCarryTrail` keeps the trail from `/topics/new` to the created topic. A click in the sidebar starts a new trail (F3). In `lib/`, not `features/topics`, because `topics` (breadcrumb) and `prerequisites` (opening one) both use it, and `topics` renders `prerequisites`. |
 | `useOpenPrerequisite()` | `features/prerequisites` | Calls `…/open`: existing topic → `navigateWithTrail(paths.topic(id))`; otherwise → `navigateWithTrail(paths.newTopic({title, fromPrerequisite}))` (US-14). |
 | `useAnswerDraft(test)` | `features/tests` | Local answer state for the open test, initialised from the server once. Each change triggers a debounced `PUT /answers` (800 ms) with the full answer set (a cleared answer is sent as `null`). It is the single source while the test is open, so a refetch can't overwrite typing. |
 | `useTestPresence(testId, getAnswers)` | `features/tests` | While a test is open: `POST /heartbeat` every 15 s, and on `pagehide` `navigator.sendBeacon('/api/tests/{id}/leave', blob(answers))` (backend.md §6.6). Same-origin, so the session cookie goes with the beacon. |
 | `useExamBlocker(onConfirm)` | `features/tests` | `useBlocker` from React Router for in-app navigation (e.g. *Back*), shown as the US-29 confirmation dialog. Also registers `beforeunload` while the exam is open, so the browser asks before a reload or tab close (US-29, decided 2026-12-05). |
 | `useChatVisible(topicId)` | `features/chat` | F4: `askClicked.has(topicId) \|\| chat.messages.length > 0`. |
-| `useVideoReadyToast()` | `features/video` | Fed by the SSE mapping: when a video of any topic goes from `generating` to `ready`, shows a toast with a link to the topic (US-20). Needs `topic_id` on the event (§12). |
+| "video ready" toast (the `onVideoReady` effect of `app/EventStream.tsx`, not a separate hook) | `app/` | Fed by the SSE mapping: when a video of any topic goes from `generating` to `ready`, shows a toast with a link to the topic (US-20). Needs `topic_id` on the event (§12). |
 | `useDebouncedCallback`, `useInterval`, `usePageHide` | `lib/hooks` | Generic helpers. |
 
 ## 6. Components
@@ -200,8 +207,8 @@ Thin wrappers that set the styling once. Radix supplies behaviour and accessibil
 | `ConfirmDialog` | `Dialog` | `tone: default \| danger`, `confirmLabel`, `onConfirm` (async, shows loading) | delete topic, close chat, exam exit, delete account. Never `window.confirm` (architecture.md §7). |
 | `Popover` | Radix Popover | | Video/Test menus, LLM hint |
 | `DropdownMenu` | Radix DropdownMenu | | topic `⋯` menu (rename, delete) |
-| `Tooltip` | Radix Tooltip | works on disabled buttons (wrapper span) | disabled-button hints (US-39) |
-| `Toast` | Radix Toast | `tone`, action link | "video ready", errors from mutations |
+| `Tooltip` | Radix Tooltip | a span around the child, the same tree with and without a hint (otherwise a button that gets or loses its hint is replaced and loses focus); while there is a hint the span is focusable, so it works on disabled buttons; `focusable={false}` for an enabled child (`IconButton`), so it is one tab stop, not two. Needs `TooltipProvider` (in `app/providers.tsx`) | disabled-button hints (US-39), icon labels |
+| `Toaster` + `toast()` (`toastStore.ts`) | Radix Toast | `tone`, action link | "video ready", errors from mutations |
 | `Sheet` | Radix Dialog | `side: left \| right` | sidebar / right panel below 1024 px (F9) |
 | `Spinner` | SVG | `size`; `role="status"` + hidden label | loading signs (US-03, US-20) |
 | `StatusDot` | — | `tone: ok \| warn \| error \| muted` + text label | LLM status |
@@ -227,10 +234,10 @@ Thin wrappers that set the styling once. Radix supplies behaviour and accessibil
 
 **`auth/`**: `LoginForm` (one general error, US-01), `RegisterForm`, `InvalidInviteNotice`.
 
-**`account/`**: `ApiKeyCard` (provider select, password input, *Save* verifies; shows provider + `…last4` + *Remove*; spending-limit advice, US-43/44), `HelperModelsCard` (two `ModelSelect`s with no `panel`, US-46), `DeleteAccountCard` (password + `ConfirmDialog`, US-45).
+**`account/`**: `ApiKeyCard` (provider select from `settings.providers`, password input, *Save* verifies; shows provider + `…last4` + *Remove*; spending-limit advice, US-43/44), `DeleteAccountCard` (password + `ConfirmDialog`, US-45). `HelperModelsCard` (two `ModelSelect`s with no `panel`, US-46) lives in `llm/`: `ModelSelect` reads `account`'s settings, so `account` using `llm` would be a cycle.
 
 **`topics/`**:
-- `TopicSidebar` → `TopicSearch` (client-side filter on the loaded titles; the list is small, so no request per keystroke), `TopicList`, `TopicListItem` (title, `Spinner` when any `*_busy` is true (US-03), `TopicActionsMenu`).
+- `TopicSidebar` (with the search field inline: a client-side filter on the loaded titles, case- and accent-insensitive; the list is small, so no request per keystroke) → `TopicList`, `TopicListItem` (title, `Spinner` when any `*_busy` is true (US-03), `TopicActionsMenu`).
 - `NewTopicForm`: topic field, `SuggestionChips` (US-08), `SegmentedControl` detail level, `PromptField`, `ModelSelect panel="explanation"`, *Add video* toggle that reveals `VideoConfigForm` (US-11), *Generate* (`LlmGatedButton`, loading during stage 0). On a clarification answer it shows `ClarificationBox` (question + suggestion chips that fill the field, US-09) and keeps the input (US-38).
 - `TopicHeader`: `Breadcrumb`, title, `VideoMenu`, `TestMenu`, *Ask*, `TopicActionsMenu`. Video, Test and Ask are enabled only when `explanation_unlocked` is true (the backend's flag; it also refuses these calls with 409 before that). Disabled, their tooltip says "Read the explanation first."
 - `ExplanationSection`: locked → a short note + `PrerequisiteList` + `UnlockButton`; unlocked → `PrerequisiteList` (read-only) + `MathMarkdown variant="article"`.
@@ -238,15 +245,18 @@ Thin wrappers that set the styling once. Radix supplies behaviour and accessibil
 
 **`prerequisites/`**: `PrerequisiteList`, `PrerequisiteItem` (maps `state` → `ChipButton`: `open` → action + "I know this" (US-15); `linked` → link; `known` → label; `link_deleted` → label + "The linked topic was deleted." (US-42)). `UnlockButton` ("I have learnt everything…", US-16). "No prerequisites found" when the list is empty (US-13). The client only reads `state` (backend.md §4).
 
-**`video/`**: `VideoMenu` (`GenerationsMenu`: each video with state; a `queued` video shows "Starts when the explanation is shown" while the explanation is ready but locked, with no spinner (backend.md §4, `video_busy`); the running or queued one has *Cancel generation*; *Generate new* is disabled on **every** topic while any topic in `useTopics()` has `video_active`, with a tooltip naming that topic (US-21, one video per learner); the same rule disables the *Add video* toggle of `NewTopicForm`), `VideoConfigForm` (`PromptField` + `ModelSelect panel="video"`, reused by `NewTopicForm`), `VideoConfigDialog`, `VideoPlayerDialog` (`<video controls preload="metadata">` from `/media/videos/{id}/video.mp4`; subtitles are burned in (video-pipeline.md step 5), so no `<track>`; *Download* link for the video and the `.srt`, US-23).
+**`video/`**: `VideoMenu` (`GenerationsMenu`: each video with state; a `queued` video shows "Starts when the explanation is shown" while the explanation is ready but locked, with no spinner (backend.md §4, `video_busy`); the running or queued one has *Cancel generation*; *Generate new* is disabled on **every** topic while any topic in `useTopics()` has `video_active`, with a tooltip naming that topic (US-21, one video per learner); the same rule disables the *Add video* toggle of `NewTopicForm`), `VideoConfigForm` (`PromptField` + `ModelSelect panel="video"`, reused by `NewTopicForm`), `VideoConfigDialog`, `VideoPlayerDialog` (`<video controls preload="metadata">` from the video's `url` (`/media/videos/{id}/video.mp4`, given by the backend, not built by the client); subtitles are burned in (video-pipeline.md step 5), so no `<track>`; *Download* link for the video and the `.srt`, US-23).
+
+- `VideoMenu` gets the blocking topic (`blockedBy`, from `activeVideoTopic(useTopics())`) from the page as a prop: `topics` uses `video` (the *Add video* form), so `video` reading the topic list would be an import cycle. *Cancel generation* deletes the video (backend `VideoService.cancel`); a ready video has *Watch*, which opens the player. *Retry* of a failed video is also blocked while another video is active (US-21).
 
 **`tests/`**:
 - `TestMenu` (`GenerationsMenu`: state → *Start* / *Continue* / *In progress* (exam, no action) / *View result* / error + *Retry*, US-25), `TestConfigDialog` (`CheckboxGroup` types (≥ 1), `SegmentedControl` mode and difficulty (default *Medium*), `PromptField`, `ModelSelect panel="test"`, US-26).
 - `runner/`: `TestRunner` (shared by both modes: `QuestionView` + `QuestionNav` (*Previous* / *Next*, dots showing answered questions) + *Evaluate* / *Exit test*; behaviour comes in through props, so the two modes only differ in their container), `QuestionView` (stem through `MathMarkdown`, then the input by type), `McAnswer` (Radix RadioGroup), `NumericAnswer` (text input, `inputMode="decimal"`; the raw text is sent and the backend parses it (test-pipeline.md §5), so `0,5` and `1/2` are accepted), `TheoryAnswer` (`Textarea`).
 - `PracticeTestPanel` (right panel: `TestRunner`; *Exit* saves and closes; *Evaluate* → evaluating → *View result* link), `ExamView` (used by `ExamPage`).
+- *Evaluate* and *Exit test* are **not** gated by the LLM status: the learner must always be able to finish (an exam can't be left open); if grading can't run, the test becomes `evaluation_failed` with *Retry*. *Start* on an exam first asks "Start the exam?" (`ConfirmDialog`): opening counts as starting (US-29), so one stray click would otherwise end in an evaluated, empty exam. `useOpenedTest` opens a test once per mount (a ref guard, so StrictMode's second effect run can't reopen an exam, which would count as leaving it).
 - `ResultView` → `ResultQuestion` (stem, your answer / "not answered", correct answer, ✓/✗, *Explain* (gated; also disabled while the topic's last chat question is `pending` or `waiting`, tooltip "Finish the open question in the Q&A panel first.") → `useExplainQuestion`, then marks *Ask* clicked for the topic, US-31).
 
-**`chat/`**: `ChatPanel` (`Panel` with `ModelSelect panel="chat"` and a close button → `ConfirmDialog`, US-34), `MessageList` (auto-scroll unless the learner scrolled up), `MessageItem` (by `kind`/`status`: question / `explain_request` (shows `display_text`) / answer via `MathMarkdown variant="chat"` / pending dots / failed + *Retry*), `ConceptCheck` (concept `ChipButton`s → `paths.newTopic({title, fromConcept})`; disabled once `started_topic_id` is set; *Continue*, US-35/36), `ChatComposer` (`Textarea`, Enter sends, Shift+Enter new line; disabled while the last question is `pending` or `waiting`), `SuggestedPrompts` (when the chat is empty, US-33).
+**`chat/`**: `ChatPanel` (`Panel` with `ModelSelect panel="chat"` and a close button → `ConfirmDialog`, US-34), `MessageList` (auto-scroll unless the learner scrolled up), `MessageItem` (by `kind`/`status`: question / `explain_request` (shows `display_text`) / answer via `MathMarkdown variant="chat"` / pending dots / failed + *Retry*), `ConceptCheck` (concept `ChipButton`s → `paths.newTopic({title, fromConcept})`; disabled once `started_topic_id` is set; *Continue*, US-35/36), `ChatComposer` (`Textarea`, Enter sends, Shift+Enter new line; *sending* is disabled while the last question is `pending` or `waiting`, with the reason as tooltip, but typing stays possible; the `ModelSelect` sits in the composer row, not the header, because the 26rem header has no room), `SuggestedPrompts` (when the chat is empty, US-33; a click fills the composer, it doesn't send, so the learner can edit it first). Closing an **empty** chat needs no confirmation (nothing is deleted). Concept chips are also disabled once the question is no longer `waiting` (after *Continue*). `AskButton` (topic header) is gated only by `explanation_unlocked`, not by the LLM status: opening the panel is no LLM call; *Send* is the gated button.
 
 ## 7. Client state (Zustand)
 
@@ -255,11 +265,13 @@ Only UI state that several panels share. Server data never goes here (architectu
 ```ts
 // app/uiStore.ts — not persisted: a reload resets it, which is what US-28/29 need
 interface UiState {
-  practiceTestId: number | null;         // pinned practice test (F1)
+  practiceTest: { testId: number; topicId: number } | null;  // pinned practice test (F1); the
+                                         // topic names the panel and closes it on topic.deleted
   askClicked: Set<number>;               // topics where Ask was pressed in this page load (F4)
   collapsed: { test: boolean; chat: boolean };
-  sidebarOpen: boolean;                  // sheet state below 1024 px
-  openPracticeTest(id: number): void;  closePracticeTest(): void;
+  sidebarOpen: boolean;                  // sheet states below 1024 px
+  rightPanelOpen: boolean;
+  openPracticeTest(test: { testId: number; topicId: number }): void;  closePracticeTest(): void;
   markAsk(topicId: number): void;      clearAsk(topicId: number): void;
 }
 ```
@@ -274,14 +286,15 @@ One `EventSource('/api/events')`, opened by `<EventStream/>` inside the authenti
 |---|---|
 | `topic.updated {id}` | invalidate `topics.list`, `topics.detail(id)` |
 | `topic.deleted {id}` | `removeQueries(["topics", id])`, invalidate `topics.list`; if the URL shows this topic → `navigate("/topics/new")` + toast; if the pinned practice test belongs to it → close it |
-| `video.updated {id, topic_id}` | invalidate `videos(topic_id)`, `topics.list` (busy sign); compare with the cached status → "video ready" toast |
+| `video.updated {id, topic_id}` | invalidate `topics.list` (busy sign); fetch `videos(topic_id)` and compare with the cached status → "video ready" toast. Fetched, not only invalidated: the toast must also come when that topic isn't open (US-20), and then the list isn't an active query. |
 | `test.updated {id, topic_id}` | invalidate `tests(topic_id)`, `test(id)`, `result(id)`, `topics.list` |
 | `chat.updated {topic_id}` | invalidate `chat(topic_id)` |
 | `llm.status {status}` | `setQueryData(qk.llmStatus, status)` |
 
 - **Connection state** (`open` / `reconnecting`) is a tiny external store read with `useSyncExternalStore`. The top bar shows "Server not reachable" while it is `reconnecting` (architecture.md §7).
 - **On every reconnect, invalidate all active queries.** Events sent while the connection was down are lost, and without the refetch the page would show stale states (e.g. a video that finished during the drop would spin forever).
-- The browser reconnects by itself. If the reconnect fails because the session expired, `useMe` gets a 401 and the guard sends the learner to `/login`.
+- The browser reconnects by itself only after a network error. After an HTTP error status (a `502` from the proxy while the backend restarts, a `401` when the session expired) it closes the stream for good, so `lib/events.ts` reopens it with backoff (1, 3, 10, 30 s) and re-checks `me`: a `401` there sends the learner to `/login` through the guard.
+- The event types are not in the OpenAPI schema (SSE has none there); `lib/events.ts` types them after `backend/src/app/events/bus.py`.
 
 ## 9. Styling
 
@@ -304,11 +317,13 @@ One `EventSource('/api/events')`, opened by `<EventStream/>` inside the authenti
 - **Focus:** one visible focus ring style (`focus-visible:ring-2 ring-primary`) in every primitive.
 - **Dark theme:** not in v1 (no user story). Because components use only tokens, it means adding a `[data-theme=dark]` block with other values.
 - **Motion:** only the Radix enter/exit transitions and spinners; `prefers-reduced-motion` turns them off.
+- **Prose colours:** the typography plugin's `--tw-prose-*` variables are mapped to the tokens on `.math-markdown`, so LLM text follows the theme too.
+- **Keyboard and screen readers** (added in implementation-plan 5.8): a *Skip to content* link first in the shell (to `<main id="main">`); every page sets the tab title with `useDocumentTitle` (announced on navigation, tells tabs apart); every interactive element has the one focus ring, also the toast's close button and the chat's suggested prompts; each panel is mounted once (§3), so focus never lands in a hidden copy; sheets are closed when the window gets wide, so they don't pop up again later.
 
 ## 10. Errors, loading, auth
 
-- **API client middleware** (`api/client.ts`): turns `{ error: { kind, message } }` into a thrown `ApiError`. On `401` (other than on the login call) it clears the query cache and sends the learner to `/login?next=<current path>`.
-- **Where errors show:** form mutations show the `message` inline in the form (`Field` error or a box above the submit); other mutations show it as a toast; failed jobs show it in `AsyncState`, from the resource's `error` field (§12).
+- **API client middleware** (`api/client.ts`): turns `{ error: { kind, message } }` into a thrown `ApiError` (also for a non-JSON error page and for no answer at all). On `401` outside `/api/auth/*` it drops the query cache and marks nobody logged in; `RequireAuth` then sends the learner to `/login?next=<current path>`. The auth calls are excluded: a wrong password is a form error, and a 401 on `/api/auth/me` is how the guards learn that nobody is logged in. api/ is the bottom layer, so the app registers this with `onUnauthorized`.
+- **Where errors show:** form mutations show the `message` inline in the form (`Field` error or a box above the submit); other mutations show it as a toast; failed jobs show it in `AsyncState`, from the resource's `error` field (§12). One rule in the `QueryClient`'s `MutationCache`: every failed mutation toasts unless it is marked `meta: { inline: true }`. Queries never retry a 4xx.
 - **Loading:** first loads show `Skeleton`s; refetches keep the old data on screen (`placeholderData: keepPreviousData` where a key changes).
 - **`RouteError`** catches render errors per route, so one broken explanation doesn't blank the whole shell.
 - **Exam reopened** (`useOpenTest` → `409`): the backend has started evaluating it (backend.md §6.6). `ExamPage` shows "This exam has ended and is being evaluated" and navigates to the result when the `test.updated` event says `evaluated`.

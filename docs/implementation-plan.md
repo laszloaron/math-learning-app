@@ -1,6 +1,6 @@
 # Implementation plan
 
-> **Status:** step 1 done and tested 2026-12-05. Step 2 (llm-shim) done 2026-12-05: written and its joint test list run (all passed). Step 3 (sandbox) done 2026-12-05: written and its joint test list run (all passed after fixes; the human look at the golden renders is open); waiting for the user's sign-off. Step 4 (backend) written 2026-12-06, OpenAPI schema exported to `backend/openapi.json`; joint test items 1–6 run (suite, stack, CLI, KaTeX, manual run with one video, the explanation evaluation set: all pass after 8 bug fixes; the prompt findings are applied: storyboard pace window, *from the beginning* target 900–1800 words); item 7 (job times) run: all limits fit; item 8 needs OpenAI keys; then the user's sign-off. Step 5 not started. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
+> **Status:** step 1 done and tested 2026-12-05. Step 2 (llm-shim) done 2026-12-05: written and its joint test list run (all passed). Step 3 (sandbox) done 2026-12-05: written and its joint test list run (all passed after fixes); **signed off by the user 2026-12-06** (the golden renders not looked at separately: real videos of the `lesson` library were seen instead). Step 4 (backend) written 2026-12-06, OpenAPI schema exported to `backend/openapi.json`; joint test items 1–6 run (suite, stack, CLI, KaTeX, manual run with one video, the explanation evaluation set: all pass after 8 bug fixes; the prompt findings are applied: storyboard pace window, *from the beginning* target 900–1800 words); item 7 (job times) run: all limits fit; item 8 (OpenAI keys, costs money) deferred to later; **signed off by the user 2026-12-06**. Step 5 (frontend) started 2026-12-06; 5.1–5.9 written and reviewed 2026-12-07 (static checks clean, tests written, not run); waiting for the joint testing and the user's sign-off. Builds the design in [architecture.md](architecture.md) and the service docs. Mark a substep `[x]` when its "Done when" holds.
 
 ## Order and why
 
@@ -244,55 +244,72 @@ Inside steps 4 and 5 the features follow the dependency chain: accounts → LLM 
 
 **Detailed plan:** [frontend.md](frontend.md), whole doc; its build order is §13, which the substeps below follow. Rules: [architecture.md](architecture.md) §7; API: §6; behaviour: [user_stories.md](user_stories.md) (Layout and the epics).
 
-### 5.1 Base
+### [x] 5.1 Base
 - **Spec:** [frontend.md](frontend.md) §2 (routes, route tree), §5 (query keys), §6.1, §6.2, §10 (errors, loading, auth).
 - **Goal:** primitives, typed API client, router with guards.
 - **Tasks:** `gen:api` from the exported `openapi.json`, `components/ui/` primitives, `api/client.ts` + errors + 401 handling, `router.tsx` with `RequireAuth` / `PublicOnly`, `paths.ts`, `queryKeys.ts`, MSW handlers typed from the schema; primitive and guard tests.
 - **Done when:** written; static checks clean.
 
-### 5.2 Auth, settings, LLM status, live updates
+### [x] 5.2 Auth, settings, LLM status, live updates
 - **Spec:** [frontend.md](frontend.md) §5.1 (`auth`, `account`, `llm` rows), §5.2 (`useLlmGate`), §6.3 (`llm/`, `auth/`, `account/`), §8; [architecture.md](architecture.md) §5 (LLM status), §6 (SSE events); [user_stories.md](user_stories.md) Epic 1.
 - **Goal:** US-01, 39–41, 43–46.
 - **Tasks:** login/register pages, settings page, `LlmStatusIndicator` with *Check again*, `useLlmGate` / `LlmGatedButton`, `lib/events.ts`; tests of the event mapping and `LlmGatedButton`.
 - **Done when:** written; static checks clean.
 
-### 5.3 Topics
+### [x] 5.3 Topics
 - **Spec:** [frontend.md](frontend.md) §3 (layout), §6.2 (`MathMarkdown`, `AsyncState`), §6.3 (`topics/`), §7; [user_stories.md](user_stories.md) Epics 1–2, 4.
 - **Goal:** US-02–US-12, 18, 38.
 - **Tasks:** `AppShell`, sidebar, new-topic page, topic page with `AsyncState`, `MathMarkdown`; `MathMarkdown` XSS tests.
 - **Done when:** written; static checks clean.
 
-### 5.4 Prerequisites and breadcrumb
+### [x] 5.4 Prerequisites and breadcrumb
 - **Spec:** [frontend.md](frontend.md) F3, §5.2 (`useTrail`, `useOpenPrerequisite`), §6.3 (`prerequisites/`); [backend.md](backend.md) §4 (`v_prerequisite` states); [user_stories.md](user_stories.md) Epic 3.
 - **Goal:** US-13–US-17, US-42.
 - **Tasks:** components and hooks of the Spec; `PrerequisiteItem` tests for the four states.
 - **Done when:** written; static checks clean.
 
-### 5.5 Q&A
+### [x] 5.5 Q&A
 - **Spec:** [frontend.md](frontend.md) F4, §5.2 (`useChatVisible`), §6.3 (`chat/`); [user_stories.md](user_stories.md) Epic 7.
 - **Goal:** US-32–US-37.
 - **Done when:** written; static checks clean.
 
-### 5.6 Tests
+### [x] 5.6 Tests
 - **Spec:** [frontend.md](frontend.md) F1, F2, §3 (pinned practice test), §5.2 (`useAnswerDraft`, `useTestPresence`, `useExamBlocker`), §6.3 (`tests/`), §10 (exam reopened), §11; [backend.md](backend.md) §6.6 (opening a test, closing the page); [user_stories.md](user_stories.md) Epic 6.
 - **Goal:** US-25–US-31.
 - **Tasks:** menu, config, `TestRunner`, practice panel, exam route with blocker and `beforeunload`, `useAnswerDraft`, `useTestPresence`, result page, *Explain*; the frontend.md §11 tests for answers, presence and exam.
 - **Done when:** written; static checks clean.
 
-### 5.7 Video
+### [x] 5.7 Video
 - **Spec:** [frontend.md](frontend.md) §5.2 (`useVideoReadyToast`), §6.3 (`video/`); [backend.md](backend.md) §4 (`video_busy`, `video_active`); [user_stories.md](user_stories.md) US-11, Epic 5.
 - **Goal:** US-11, US-19–US-24.
 - **Tasks:** video menu (one active video per learner, tooltip names the topic), config dialog, player with download, "video ready" toast.
 - **Done when:** written; static checks clean.
 
-### 5.8 Polish
+### [x] 5.8 Polish
 - **Spec:** [frontend.md](frontend.md) F9, §6.1 (`Sheet`), §9 (accessibility rules), §11.
 - **Goal:** sheets below 1024 px, accessibility rules, the remaining frontend.md §11 tests.
 - **Done when:** written; static checks clean.
 
-### 5.9 Review gate – Step 5
+### [x] 5.9 Review gate – Step 5
 - Read-through: every component and hook of frontend.md §5–§8 exists; every Must and Should user story has its UI (checklist US-xx → component).
 - **Added to the joint test list:** the frontend test suite; the user-story walkthrough in the browser.
+- **Done 2026-12-07** (read-through, nothing run). Every hook and component named in frontend.md §5–§8 exists; three had other names in the code, and the doc now says what the code does: the topic search is inline in `TopicSidebar`, the "video ready" toast is the `onVideoReady` effect of `app/EventStream.tsx`, the toast primitive is `Toaster` + `toast()`. Static checks clean (`tsc --noEmit`, eslint, prettier). The tests never reach a server: MSW mocks the network (`onUnhandledFrame: "error"` fails a test on any request without a handler), and the jsdom origin is now pinned to the handlers' `http://localhost:3000` (`vite.config.ts`). The Caddy CSP allows inline styles, which KaTeX's output needs.
+- **Checklist, user story → UI** (all Must and Should stories have their UI; US-33 is Could and is built too):
+
+  | Stories | Where |
+  |---|---|
+  | US-01, 40, 41 | `LoginForm`, `RegisterForm` + `InvalidInviteNotice`, `TopBar` *Log out*; `PublicOnly` / `RequireAuth` |
+  | US-43, 44, 45, 46 | `SettingsPage`: `ApiKeyCard` (spending-limit advice), `DeleteAccountCard`, `HelperModelsCard` |
+  | US-39 | `LlmStatusIndicator` (*Check again*), `LlmGatedButton` / `useLlmGate` on every LLM action |
+  | US-02, 03, 04, 05, 06 | `TopicSidebar` (newest first from the backend, busy spinner, search), `TopicActionsMenu` → `RenameTopicDialog`, `DeleteTopicDialog` (names the linking topics) |
+  | US-07–12, 38 | `NewTopicPage` + `NewTopicForm` (`SuggestionChips`, `ClarificationBox`, *Add a video*), `TopicPage` + `ExplanationSection` (`AsyncState`, *Retry*) |
+  | US-13–17, 42 | `PrerequisiteList` / `PrerequisiteItem` (four states), `UnlockButton`, `useOpenPrerequisite`, `Breadcrumb` (`lib/trail.ts`) |
+  | US-18 | `MathMarkdown` in `ExplanationSection` |
+  | US-19–24 | `VideoMenu`, `VideoConfigDialog`, `VideoPlayerDialog` (download), the "video ready" toast |
+  | US-25–31 | `TestMenu`, `TestConfigDialog`, `TestRunner`, `PracticeTestPanel`, `ExamPage` / `ExamView` (blocker, `beforeunload`), `TestResultPage` / `ResultView` (*Explain*) |
+  | US-32–37 | `AskButton`, `ChatPanel` (`MessageList`, `ConceptCheck`, `ChatComposer`, suggested prompts), close with confirmation |
+
+- **Left for the browser walkthrough** (can't be judged by reading): the layout at real widths (three columns ≥ 1024 px, sheets below); KaTeX output next to the backend's formula check (`remark-math` must find the same formulas); the exam's `beforeunload` question and the beacon on a real tab close; the video player's seeking (Range) and the downloads.
 
 ---
 
@@ -341,7 +358,7 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
 - [x] Render times with the compose limits (1.5 CPUs, one at a time), for 11–13 s scenes: draft 5.8–7.6 s, final 12.1–14.5 s (about 1.1 s per second of video at final). A 30 s scene stays far under the 120 s / 300 s timeouts; `RENDER_CONCURRENCY=1` confirmed for 1.5 CPUs.
 - [x] In the stack (`docker compose up sandbox`): `/health` lists the 4 queues with `manim_version` 0.22.1; `/lesson/api` returns the API text (9.3k characters, `lesson_version` `0.1.0+1b5b2c94`). During a final render (16 s through the service) `/health` answered (`render: running 1`) and the container stayed `healthy`.
 - [x] Disconnect: the client gave up after 4 s of a ~16 s render; the `manim render` child seen at 3 s was gone right after, and `/tmp` was empty (run dir removed).
-- [ ] **For the user:** look at the golden renders in `sandbox/test-output/` (`*-draft.mp4`, `*-final.mp4`, `.srt`; frame grids in `frames/`). A first look at the frames: subtitles readable on their backdrop and matching the picture, Inter font, nothing clipped, transformed grids stop at the subtitle backdrop. To judge: formulas (`MathTex`, size medium = 36) look smaller than `Text` of the same size; if that is unwanted, raise the formula sizes in `lesson/theme.py`.
+- [x] **For the user** (signed off 2026-12-06 without a separate look; real videos seen instead): look at the golden renders in `sandbox/test-output/` (`*-draft.mp4`, `*-final.mp4`, `.srt`; frame grids in `frames/`). A first look at the frames: subtitles readable on their backdrop and matching the picture, Inter font, nothing clipped, transformed grids stop at the subtitle backdrop. To judge: formulas (`MathTex`, size medium = 36) look smaller than `Text` of the same size; if that is unwanted, raise the formula sizes in `lesson/theme.py`.
 - Note: `starlette.testclient` warns that `httpx` is deprecated in favour of `httpx2` (test-only; the shim already uses `httpx2`). Harmless now; switch when a dependency update is due.
 
 **Step 4 – backend** (items 1–7 run 2026-12-06, Docker Desktop on Windows: all pass after the fixes below. Item 8 needs OpenAI keys)
@@ -391,5 +408,16 @@ Not part of the five steps and not done alone. Everything runs **locally**; noth
 - [ ] Later, with OpenAI keys (costs money): the strict-schema contract test against OpenAI and the catalog defaults (architecture.md §12); confirm the model ids and fill in the prices in `config/models.toml`.
 - Done after item 4 (2026-12-06): the backend's own logs only reached the console as warnings (no logging configuration), so a failed job was invisible → `app/logs.py` configures the `app.*` loggers at INFO with metadata-only lines (jobs, LLM calls, recovery, backups), and outside development tracebacks hide exception messages (backend.md §11 "Logging"). Suite: **192 passed**; seen in the dev container (`backup written: …`).
 - Note: two bugs were found while writing the tests and fixed: the video renderer's *Retry* path passed already-extracted scene code back through the fenced-code-block extraction (every resumed scene would fail as a syntax error); and backend.md §6.6 said a chat retry creates a new job, which `ux_job_chat` forbids (now: the row is re-queued).
+
+**Step 5 – frontend** (item 1 run 2026-12-07)
+- [x] `cd frontend && npm test`: the whole suite for the first time (API client, guards, SSE mapping, `LlmGatedButton`, primitives incl. tab stops, `MathMarkdown` XSS, `PrerequisiteItem`, chat rules, answers/presence with fake timers, exam). First run 47 of 73 passed; after the fixes below **73 passed**, twice (~26 s); static checks clean. No test reaches a server or the shim (MSW, `onUnhandledFrame: "error"`). *Found:*
+  - **The API client kept the `fetch` of module load** (openapi-fetch stores `globalThis.fetch` at `createClient`). The client is imported before MSW starts, so its requests went to the real network (`localhost:3000`, where nothing listens) and every call became "The server is not reachable" → `fetch: (request) => globalThis.fetch(request)` in `api/client.ts`.
+  - **A tooltip changed the element tree when its hint came or went** (a wrapper span vs. the bare child), so React replaced the button: an LLM button becoming enabled was a new element and would lose focus → `Tooltip` keeps the same tree and only sets `tabIndex` and the content while there is a hint (frontend.md §6.1). Every `Tooltip` now needs the `TooltipProvider` (the app has it at the root; the two dialog tests got it as `wrapper`).
+  - Test-only: Testing Library's `waitFor` waits on the faked `setTimeout` under Vitest's fake timers and hangs → `vi.waitFor` in `answers.test.tsx`.
+- [ ] `npm run build` and the `web` image; the app mounts under the Caddy CSP in a real browser (open from step 1).
+  - 2026-12-07: `npm run build` and `docker compose build web` pass. The browser check under the Caddy CSP is still open.
+  - Warning: the main chunk is 1,069 kB (326 kB gzip), over Vite's 500 kB limit. The lazy pages are only 0.2–1.5 kB each, because `AppShell` (always loaded) imports the features statically. KaTeX and the markdown pipeline are probably most of the chunk. Not changed yet: whether to load `MathMarkdown` lazily is decided with the user.
+- [ ] User-story walkthrough in the browser on the dev stack with the shim (one learner, then a second for isolation): every Must and Should story of user_stories.md, using the checklist in 5.9. Also: three columns at ≥ 1024 px and sheets below; keyboard only (skip link, focus rings, dialogs, menus); formulas in explanations, chat and tests render (KaTeX next to the backend's check); a practice test survives a reload as *Continue*; an exam asks on reload and is evaluated after leaving; the video plays, seeks and downloads; SSE: busy signs and the "video ready" toast without a reload; stopping the backend shows "Server not reachable", and the page catches up after it returns.
+- [ ] `npm audit` before release (0 findings on 2026-12-06, with the `postcss-selector-parser` override).
 
 **Release** (VPS setup per [architecture.md](architecture.md) §9) is planned only after the local testing passes; it is not part of this plan.

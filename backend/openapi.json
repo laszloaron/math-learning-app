@@ -4341,6 +4341,16 @@
         ],
         "title": "ChatConceptOut"
       },
+      "ChatKind": {
+        "type": "string",
+        "enum": [
+          "question",
+          "explain_request",
+          "answer",
+          "concept_check"
+        ],
+        "title": "ChatKind"
+      },
       "ChatMessageOut": {
         "properties": {
           "id": {
@@ -4348,16 +4358,13 @@
             "title": "Id"
           },
           "role": {
-            "type": "string",
-            "title": "Role"
+            "$ref": "#/components/schemas/ChatRole"
           },
           "kind": {
-            "type": "string",
-            "title": "Kind"
+            "$ref": "#/components/schemas/ChatKind"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/ChatStatus"
           },
           "text": {
             "type": "string",
@@ -4432,6 +4439,28 @@
           "messages"
         ],
         "title": "ChatOut"
+      },
+      "ChatRole": {
+        "type": "string",
+        "enum": [
+          "user",
+          "assistant"
+        ],
+        "title": "ChatRole"
+      },
+      "ChatStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "waiting",
+          "answered",
+          "failed",
+          "held",
+          "visible",
+          "shown"
+        ],
+        "title": "ChatStatus",
+        "description": "Per-kind values (backend.md §3.5): learner messages pending → waiting → answered | failed;\nanswers held | visible; concept checks shown."
       },
       "DeleteAccountIn": {
         "properties": {
@@ -4634,11 +4663,23 @@
         "title": "KeyOut",
         "description": "Never the key itself: the provider and the last 4 characters (B13)."
       },
+      "LLMStatus": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "no_key",
+          "key_invalid",
+          "quota_exceeded",
+          "rate_limited",
+          "provider_unreachable"
+        ],
+        "title": "LLMStatus",
+        "description": "The learner's LLM status (architecture.md §5)."
+      },
       "LLMStatusOut": {
         "properties": {
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/LLMStatus"
           }
         },
         "type": "object",
@@ -4865,8 +4906,7 @@
             "title": "Reason"
           },
           "state": {
-            "type": "string",
-            "title": "State"
+            "$ref": "#/components/schemas/PrerequisiteState"
           },
           "linked_topic_id": {
             "anyOf": [
@@ -4903,6 +4943,35 @@
         ],
         "title": "PrerequisiteOut"
       },
+      "PrerequisiteState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "linked",
+          "known",
+          "link_deleted"
+        ],
+        "title": "PrerequisiteState",
+        "description": "Derived in `v_prerequisite` (backend.md §4), never stored."
+      },
+      "ProviderOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ProviderOut"
+      },
       "PublicQuestionOut": {
         "properties": {
           "id": {
@@ -4914,8 +4983,7 @@
             "title": "Position"
           },
           "type": {
-            "type": "string",
-            "title": "Type"
+            "$ref": "#/components/schemas/QuestionType"
           },
           "stem": {
             "type": "string",
@@ -4996,8 +5064,7 @@
             "title": "Position"
           },
           "type": {
-            "type": "string",
-            "title": "Type"
+            "$ref": "#/components/schemas/QuestionType"
           },
           "stem": {
             "type": "string",
@@ -5216,6 +5283,13 @@
                 "type": "null"
               }
             ]
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderOut"
+            },
+            "type": "array",
+            "title": "Providers"
           }
         },
         "type": "object",
@@ -5225,7 +5299,8 @@
           "small_tasks_default",
           "checking_default",
           "last_models",
-          "key"
+          "key",
+          "providers"
         ],
         "title": "SettingsOut"
       },
@@ -5302,12 +5377,10 @@
             "title": "Topic Id"
           },
           "mode": {
-            "type": "string",
-            "title": "Mode"
+            "$ref": "#/components/schemas/TestMode"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TestStatus"
           },
           "questions": {
             "items": {
@@ -5346,16 +5419,13 @@
             "title": "Topic Id"
           },
           "mode": {
-            "type": "string",
-            "title": "Mode"
+            "$ref": "#/components/schemas/TestMode"
           },
           "difficulty": {
-            "type": "string",
-            "title": "Difficulty"
+            "$ref": "#/components/schemas/Difficulty"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TestStatus"
           },
           "score": {
             "anyOf": [
@@ -5422,12 +5492,10 @@
             "title": "Topic Id"
           },
           "mode": {
-            "type": "string",
-            "title": "Mode"
+            "$ref": "#/components/schemas/TestMode"
           },
           "difficulty": {
-            "type": "string",
-            "title": "Difficulty"
+            "$ref": "#/components/schemas/Difficulty"
           },
           "score": {
             "type": "integer",
@@ -5464,6 +5532,19 @@
           "items"
         ],
         "title": "TestResultOut"
+      },
+      "TestStatus": {
+        "type": "string",
+        "enum": [
+          "generating",
+          "not_started",
+          "in_progress",
+          "evaluating",
+          "evaluated",
+          "generation_failed",
+          "evaluation_failed"
+        ],
+        "title": "TestStatus"
       },
       "TopicCreateIn": {
         "properties": {
@@ -5547,8 +5628,7 @@
             "title": "Title"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TopicStatus"
           },
           "explanation_unlocked": {
             "type": "boolean",
@@ -5576,8 +5656,7 @@
             "title": "Test Busy"
           },
           "detail_level": {
-            "type": "string",
-            "title": "Detail Level"
+            "$ref": "#/components/schemas/DetailLevel"
           },
           "user_prompt": {
             "anyOf": [
@@ -5680,6 +5759,15 @@
         ],
         "title": "TopicRenameIn"
       },
+      "TopicStatus": {
+        "type": "string",
+        "enum": [
+          "generating",
+          "ready",
+          "failed"
+        ],
+        "title": "TopicStatus"
+      },
       "TopicSummaryOut": {
         "properties": {
           "id": {
@@ -5691,8 +5779,7 @@
             "title": "Title"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TopicStatus"
           },
           "explanation_unlocked": {
             "type": "boolean",
@@ -5801,8 +5888,7 @@
             "title": "Topic Id"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/VideoStatus"
           },
           "user_prompt": {
             "anyOf": [
@@ -5883,6 +5969,16 @@
           "subtitles_url"
         ],
         "title": "VideoOut"
+      },
+      "VideoStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "generating",
+          "ready",
+          "failed"
+        ],
+        "title": "VideoStatus"
       }
     }
   }

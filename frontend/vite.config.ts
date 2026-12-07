@@ -22,6 +22,8 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // The origin the API client uses in tests; the MSW handlers (src/test/server.ts) mock it.
+    environmentOptions: { jsdom: { url: "http://localhost:3000" } },
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
     css: false,
