@@ -26,14 +26,24 @@ Each folder has an `AGENTS.md` with its rules and the doc sections to read. Desi
 
 ## Development
 
-1. `cp .env.example .env` and set `SHIM_API_KEY` (at least 32 characters).
-2. Start the shim on the host: `cd llm-shim && uv run shim` (needs a logged-in `claude` CLI; listens on `127.0.0.1:8001`).
-3. Start the stack: `docker compose -f compose.yaml -f compose.dev.yaml up --build`.
-   - Backend with `uvicorn --reload` on `127.0.0.1:8000`, sandbox, and the built `web` on `127.0.0.1:8080`.
-4. Frontend with hot reload: `cd frontend && npm install && npm run dev` (Vite proxies `/api` and `/media` to `localhost:8000`).
-5. Stop docker with `docker compose -f compose.yaml -f compose.dev.yaml down` 
+Running the app locally needs an LLM. You can use either:
+- **your own Claude subscription through `llm-shim`** (no per-call cost; see below), or
+- **your own OpenAI API key** (paid per call): skip steps 2 and 5, and save the OpenAI key in the settings instead.
 
-Details (the dev learner's `claude-shim` key, OpenAI keys in dev, Windows file watching): [docs/architecture.md](docs/architecture.md) §9.
+**What `llm-shim` is:** a small local server that wraps the Claude Code CLI as an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`). The backend talks to it with the same code it uses for OpenAI, so in development every generation runs on your Claude subscription. It runs on your machine (not in Docker), answers only on loopback and only with the `SHIM_API_KEY` bearer key, and is never deployed. Each person uses their own subscription; never share it. Design: [docs/llm-shim.md](docs/llm-shim.md).
+
+**Needs:** Docker, [uv](https://docs.astral.sh/uv/), and the Claude Code CLI installed and logged in (run `claude` once) with a Claude subscription. A video takes many calls, so it uses up the subscription's limits quickly.
+
+1. `cp .env.example .env` and set `SHIM_API_KEY` to a random value of at least 32 characters (e.g. `cd llm-shim && uv run python -c "import secrets; print(secrets.token_urlsafe(32))"`). **Linux:** also set `SHIM_HOST=172.17.0.1`.
+2. Start the shim on the host: `cd llm-shim && uv run shim` (reads the root `.env`, listens on `127.0.0.1:8001`).
+3. Start the stack: `docker compose -f compose.yaml -f compose.dev.yaml up --build`.
+   - Backend with `uvicorn --reload` on `127.0.0.1:8000`, sandbox, and the built `web` on `http://127.0.0.1:8080`. The dev override turns on the `claude-shim` provider.
+4. Create an invite: `docker compose exec backend python -m app.cli create-invite`. It prints a link with the production domain from `.env`; in dev open `http://127.0.0.1:8080/register?invite=<code>` with the code from that link, and create your account.
+5. In the settings, save your `SHIM_API_KEY` as the API key with the provider `claude-shim`. The model dropdowns then offer `haiku`, `sonnet` and `opus`.
+6. Optional, frontend with hot reload: `cd frontend && npm install && npm run dev` (Vite proxies `/api` and `/media` to `localhost:8000`).
+7. Stop with `docker compose -f compose.yaml -f compose.dev.yaml down` (your data stays in the Docker volumes).
+
+Details (OpenAI keys in dev, Windows file watching): [docs/architecture.md](docs/architecture.md) §9.
 
 ## Production (Original plan)
 
